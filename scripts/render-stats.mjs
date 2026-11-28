@@ -1,5 +1,5 @@
 // Renders assets/stats.svg from GitHub GraphQL and tokens.ci; run daily by .github/workflows/stats.yml.
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 
 const USER = process.env.GH_USER ?? "LangYa466";
@@ -14,8 +14,16 @@ const GUTTER = 16;
 const INSET = 18;
 const AVATAR = 44;
 const SHARE_H = 90;
-const ASN_H = 112;
-const PILL_NAME_MAX = 22;
+const NODE_H = 30;
+const NODE_GAP = 6;
+const NODE_W = 210;
+const NODE_ROWS = 5;
+const ASN_H = NODE_ROWS * NODE_H + (NODE_ROWS - 1) * NODE_GAP + 40;
+const LOGO_H = 16;
+const LOGO_MAX_W = 110;
+const UPSTREAM_NAME_MAX = 20;
+// Upstream logos stored in assets/logos; ASNs without one fall back to their RIPE holder name.
+const ASN_LOGOS = { 17433: "hytron.png", 44324: "moedove.png", 137409: "gsl.svg", 62748: "cathrix.svg" };
 const LABEL_W = 70;
 const CELL_GAP = 2.5;
 const LANG_LIMIT = 6;
@@ -44,14 +52,13 @@ const LANG_ICONS = {
 const ICON_CDN = "https://cdn.jsdelivr.net/npm/simple-icons@latest/icons";
 const SKILL_ICONS = "https://skillicons.dev/icons?i=java,kotlin,ts,js,nextjs,linux,git,postgres,redis,supabase,cloudflare,vercel&theme=dark&perline=12";
 const OMP_ICON = "https://raw.githubusercontent.com/can1357/oh-my-pi/main/assets/icon.svg";
-// Header chips; `icon` is a simple-icons slug, `image` a fetched logo, `dot` a plain color mark.
+// Header chips, each rendered to its own SVG so README links stay clickable; `icon` is a simple-icons slug, `image` a fetched logo.
 const CHIPS = [
-  { text: "langya.io", color: "#58a6ff" },
-  { text: "AS213876", sub: "BGP", color: "#58a6ff" },
-  { text: "BIRD", dot: "#2ea043" },
-  { text: "oh-my-pi", image: "omp" },
-  { text: "Claude", icon: "claude", color: "#d97757" },
-  { text: "DeepSeek", icon: "deepseek", color: "#4d6bfe" },
+  { id: "site", text: "langya.io", color: "#58a6ff", href: "https://langya.io/" },
+  { id: "asn", text: "AS213876", sub: "BGP", color: "#58a6ff", href: "https://bgp.tools/as/213876" },
+  { id: "omp", text: "oh-my-pi", image: "omp", href: "https://github.com/can1357/oh-my-pi" },
+  { id: "claude", text: "Claude", icon: "claude", color: "#d97757", href: "https://claude.ai/" },
+  { id: "deepseek", text: "DeepSeek", icon: "deepseek", color: "#4d6bfe", href: "https://www.deepseek.com/" },
 ];
 const CHIP_H = 24;
 const CHIP_GAP = 8;
@@ -69,7 +76,6 @@ const REPOS_QUERY = `query($login: String!, $after: String) {
 const PROFILE_QUERY = `query($login: String!) {
   user(login: $login) {
     name
-    avatarUrl(size: 96)
     contributionsCollection {
       contributionCalendar { totalContributions weeks { contributionDays { date contributionCount } } }
     }
@@ -124,8 +130,20 @@ async function fetchAsn() {
     holder: overview.holder,
     v4: list.filter((p) => !p.includes(":")).length,
     v6: list.filter((p) => p.includes(":")).length,
+    // Aggregates first, then by address.
+    prefixes: list.sort((a, b) => Number(a.split("/")[1]) - Number(b.split("/")[1]) || a.localeCompare(b)),
     upstreams,
   };
+}
+
+// Reads a logo from assets/logos as a data URI plus its width/height ratio.
+async function loadLogo(file) {
+  const buf = await readFile(new URL(`../assets/logos/${file}`, import.meta.url));
+  if (file.endsWith(".png")) {
+    return { uri: `data:image/png;base64,${buf.toString("base64")}`, ratio: buf.readUInt32BE(16) / buf.readUInt32BE(20) };
+  }
+  const [, , w, h] = buf.toString().match(/viewBox="([^"]+)"/)[1].trim().split(/[\s,]+/).map(Number);
+  return { uri: `data:image/svg+xml;base64,${buf.toString("base64")}`, ratio: w / h };
 }
 
 function modelShares(modelUsage) {
@@ -203,25 +221,57 @@ function sharePanel(x, y, w, items) {
   return out.join("\n");
 }
 
-function asnPanel(x, y, w, asn) {
-  const out = [panel(x, y, w, ASN_H, `${ASN} · ${asn.holder.split(/\s+/)[0]}`, C.gh[2])];
-  out.push(`<text x="${x + w - INSET}" y="${y + 26}" class="s" text-anchor="end">RIPEstat</text>`);
-  const chips = [[asn.v6, "IPv6 prefixes"], [asn.v4, "IPv4 prefixes"], [asn.upstreams.length, "Upstreams"]];
-  const chipW = 82;
-  chips.forEach(([value, label], i) => {
-    const cx = x + INSET + i * chipW;
-    if (i > 0) out.push(`<line x1="${cx - 10}" y1="${y + 48}" x2="${cx - 10}" y2="${y + 92}" stroke="${C.line}"/>`);
-    out.push(`<text x="${cx}" y="${y + 70}" class="v">${value}</text><text x="${cx}" y="${y + 88}" class="s">${esc(label)}</text>`);
+// Upstreams on the left, the ASN in the middle, announced prefixes on the right, joined by curves.
+function asnPanel(x, y, w, asn, logos) {
+  const out = [`<rect x="${x}" y="${y}" width="${w}" height="${ASN_H}" rx="10" fill="${C.panel}" stroke="${C.line}"/>`];
+  const top = y + 20;
+  const rowY = (i) => top + i * (NODE_H + NODE_GAP);
+  const midY = top + (NODE_ROWS * NODE_H + (NODE_ROWS - 1) * NODE_GAP) / 2;
+  const leftX = x + INSET;
+  const rightX = x + w - INSET - NODE_W;
+  const hubW = 190;
+  const hubH = 96;
+  const hubX = x + (w - hubW) / 2;
+  const curve = (x1, y1, x2, y2) => {
+    const dx = (x2 - x1) * 0.5;
+    return `<path d="M${x1} ${y1.toFixed(1)}C${x1 + dx} ${y1.toFixed(1)} ${x2 - dx} ${y2.toFixed(1)} ${x2} ${y2.toFixed(1)}" stroke="${C.gh[2]}" stroke-opacity=".45" stroke-width="1.5" fill="none"/>`;
+  };
+  const node = (nx, ny) => `<rect x="${nx}" y="${ny}" width="${NODE_W}" height="${NODE_H}" rx="8" fill="${C.bg}" stroke="${C.line}"/>`;
+
+  asn.upstreams.slice(0, NODE_ROWS).forEach((u, i) => {
+    const ny = rowY(i);
+    const cy = ny + NODE_H / 2;
+    out.push(curve(leftX + NODE_W, cy, hubX, midY), node(leftX, ny));
+    const logo = logos.get(u.asn);
+    if (logo) {
+      // Fit wide wordmarks into LOGO_MAX_W x LOGO_H without distortion.
+      const lw = Math.min(LOGO_H * logo.ratio, LOGO_MAX_W);
+      const lh = lw / logo.ratio;
+      out.push(`<image href="${logo.uri}" x="${leftX + 10}" y="${(cy - lh / 2).toFixed(1)}" height="${lh.toFixed(1)}" width="${lw.toFixed(1)}"/>`);
+    } else {
+      const name = u.name.length > UPSTREAM_NAME_MAX ? `${u.name.slice(0, UPSTREAM_NAME_MAX - 1)}…` : u.name;
+      out.push(`<text x="${leftX + 10}" y="${cy + 4}" class="chip">${esc(name)}</text>`);
+    }
+    out.push(`<text x="${leftX + NODE_W - 10}" y="${cy + 4}" class="mono" text-anchor="end">AS${u.asn}</text>`);
   });
-  // Upstream pills, two columns right of the chips.
-  const pillX = x + INSET + chips.length * chipW + 6;
-  const pillW = (x + w - INSET - pillX - 8) / 2;
-  asn.upstreams.slice(0, 6).forEach((u, i) => {
-    const px = pillX + (i % 2) * (pillW + 8);
-    const py = y + 44 + Math.floor(i / 2) * 22;
-    const name = u.name.length > PILL_NAME_MAX ? `${u.name.slice(0, PILL_NAME_MAX - 1)}…` : u.name;
-    out.push(`<rect x="${px.toFixed(1)}" y="${py}" width="${pillW.toFixed(1)}" height="18" rx="9" fill="${C.bg}" stroke="${C.line}"/><text x="${(px + 10).toFixed(1)}" y="${py + 12.5}" class="s"><tspan class="k mono">AS${u.asn}</tspan> ${esc(name)}</text>`);
+
+  const shown = asn.prefixes.length > NODE_ROWS ? NODE_ROWS - 1 : NODE_ROWS;
+  const rows = asn.prefixes.slice(0, shown).map((p) => [p, "k mono"]);
+  if (asn.prefixes.length > shown) rows.push([`+${asn.prefixes.length - shown} prefixes`, "s"]);
+  rows.forEach(([label, cls], i) => {
+    const ny = rowY(i);
+    const cy = ny + NODE_H / 2;
+    out.push(curve(hubX + hubW, midY, rightX, cy), node(rightX, ny));
+    out.push(`<text x="${rightX + 12}" y="${cy + 4}" class="${cls}">${esc(label)}</text>`);
   });
+
+  const hy = midY - hubH / 2;
+  const hc = hubX + hubW / 2;
+  out.push(`<rect x="${hubX}" y="${hy}" width="${hubW}" height="${hubH}" rx="14" fill="${C.bg}" stroke="${C.gh[2]}" stroke-width="1.5"/>`);
+  out.push(`<text x="${hc}" y="${hy + 34}" class="hub" text-anchor="middle">${ASN}</text>`);
+  out.push(`<text x="${hc}" y="${hy + 52}" class="l" text-anchor="middle">${esc(asn.holder.split(/\s+/)[0])}</text>`);
+  out.push(`<line x1="${hubX + 24}" y1="${hy + 64}" x2="${hubX + hubW - 24}" y2="${hy + 64}" stroke="${C.line}"/>`);
+  out.push(`<text x="${hc}" y="${hy + 82}" class="s" text-anchor="middle">IPv6 <tspan class="k">${asn.v6}</tspan>  ·  IPv4 <tspan class="k">${asn.v4}</tspan>  ·  上游 <tspan class="k">${asn.upstreams.length}</tspan></text>`);
   return out.join("\n");
 }
 
@@ -269,26 +319,41 @@ function monthLabels(x, y, step, weeks) {
   return out.join("\n");
 }
 
-function chips(right, cy, icons, images) {
-  const widths = CHIPS.map((c) => 20 + (c.text.length + (c.sub ? c.sub.length + 1 : 0)) * CHAR_W + (c.icon || c.image || c.dot ? 18 : 0));
-  let x = right - widths.reduce((s, w) => s + w, 0) - CHIP_GAP * (CHIPS.length - 1);
-  const top = cy - CHIP_H / 2;
-  return CHIPS.map((c, i) => {
-    const out = [`<rect x="${x.toFixed(1)}" y="${top}" width="${widths[i].toFixed(1)}" height="${CHIP_H}" rx="${CHIP_H / 2}" fill="${C.panel}" stroke="${C.line}"/>`];
-    let tx = x + 10;
-    const path = c.icon && icons.get(c.icon);
-    if (path) out.push(`<svg x="${tx.toFixed(1)}" y="${cy - 6}" width="12" height="12" viewBox="0 0 24 24"><path d="${path}" fill="${c.color}"/></svg>`);
-    else if (c.image) out.push(`<image href="${images.get(c.image)}" x="${tx.toFixed(1)}" y="${cy - 6}" width="12" height="12"/>`);
-    else if (c.dot) out.push(`<circle cx="${(tx + 5).toFixed(1)}" cy="${cy}" r="4" fill="${c.dot}"/>`);
-    if (path || c.image || c.dot) tx += 18;
-    const sub = c.sub ? ` <tspan class="s">${esc(c.sub)}</tspan>` : "";
-    out.push(`<text x="${tx.toFixed(1)}" y="${cy + 4}" class="chip"${c.color && !path ? ` style="fill:${c.color}"` : ""}>${esc(c.text)}${sub}</text>`);
-    x += widths[i] + CHIP_GAP;
-    return out.join("");
-  }).join("\n");
+function chipSvg(c, icons, images) {
+  const path = c.icon && icons.get(c.icon);
+  const mark = path || c.image;
+  const w = 20 + (c.text.length + (c.sub ? c.sub.length + 1 : 0)) * CHAR_W + (mark ? 18 : 0);
+  const cy = 1 + CHIP_H / 2;
+  const out = [`<rect x="1" y="1" width="${w.toFixed(1)}" height="${CHIP_H}" rx="${CHIP_H / 2}" fill="${C.panel}" stroke="${C.border}"/>`];
+  let tx = 11;
+  if (path) out.push(`<svg x="${tx}" y="${cy - 6}" width="12" height="12" viewBox="0 0 24 24"><path d="${path}" fill="${c.color}"/></svg>`);
+  else if (c.image) out.push(`<image href="${images.get(c.image)}" x="${tx}" y="${cy - 6}" width="12" height="12"/>`);
+  if (mark) tx += 18;
+  const sub = c.sub ? ` <tspan style="fill:${C.muted}">${esc(c.sub)}</tspan>` : "";
+  out.push(`<text x="${tx}" y="${cy + 4}"${c.color && !path ? ` style="fill:${c.color}"` : ""}>${esc(c.text)}${sub}</text>`);
+  const W = Math.ceil(w + 2);
+  const H = CHIP_H + 2;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(c.text)}">
+<style>text{font-family:${FONT};font-size:11.5px;font-weight:500;fill:${C.fg}}</style>
+${out.join("\n")}
+</svg>
+`;
 }
 
-function render({ profile, repos, tokens, asn, avatar, icons, images }) {
+function readme() {
+  const chips = CHIPS.map((c) => `<a href="${c.href}"><img src="./assets/chips/${c.id}.svg" alt="${esc(c.text)}" /></a>`).join("\n");
+  return `<!-- Generated by scripts/render-stats.mjs; edit the script, not this file. -->
+<div align="center">
+
+${chips}
+
+<a href="https://langya.io/"><img width="100%" src="./assets/stats.svg" alt="${USER}" /></a>
+
+</div>
+`;
+}
+
+function render({ profile, repos, tokens, asn, avatar, icons, images, logos }) {
   const cc = profile.contributionsCollection;
   const weeks = cc.contributionCalendar.weeks.map((w) => w.contributionDays.map((d) => ({ date: d.date, count: d.contributionCount })));
   const withPath = (it) => ({ ...it, path: it.icon && icons.get(it.icon) });
@@ -305,7 +370,8 @@ function render({ profile, repos, tokens, asn, avatar, icons, images }) {
 <circle cx="${cx}" cy="${cy}" r="${AVATAR / 2}" fill="none" stroke="${C.border}"/>
 <text x="${PAD + AVATAR + 14}" y="${y + 20}" class="n">${esc(profile.name ?? USER)}</text>
 <text x="${PAD + AVATAR + 14}" y="${y + 38}" class="l">@${esc(USER)}</text>
-${chips(WIDTH - PAD, cy, icons, images)}`);
+<text x="${WIDTH - PAD}" y="${y + 20}" class="s" text-anchor="end">每日自動更新</text>
+<text x="${WIDTH - PAD}" y="${y + 38}" class="s" text-anchor="end">${new Date().toISOString().slice(0, 10)} UTC</text>`);
   y += AVATAR + 20;
 
   parts.push(`<image href="${images.get("skills")}" x="${PAD}" y="${y}" width="${inner}" height="${TECH_H}"/>`);
@@ -317,7 +383,7 @@ ${chips(WIDTH - PAD, cy, icons, images)}`);
   parts.push(sharePanel(ax, y, halfW, modelShares(tokens.modelUsage).map(withPath)));
   y += SHARE_H + GUTTER;
 
-  parts.push(asnPanel(PAD, y, inner, asn));
+  parts.push(asnPanel(PAD, y, inner, asn, logos));
   y += ASN_H + GUTTER;
 
   const gridX = PAD + INSET + LABEL_W;
@@ -330,23 +396,31 @@ ${chips(WIDTH - PAD, cy, icons, images)}`);
   parts.push(heatmap(gridX, mapY, step, "GitHub", `${compact(cc.contributionCalendar.totalContributions)} 次貢獻`, weeks, (d) => d.count, C.gh, (v) => `${v} contributions`));
   parts.push(heatmap(gridX, mapY + mapH + 14, step, "AI", `${compact(tokens.stats.totalTokens)} tokens`, weeks, (d) => daily.get(d.date)?.tokens ?? 0, C.ai, (v) => `${compact(v)} tokens`));
   y += actH + PAD;
-  parts.push(`<text x="${WIDTH - PAD}" y="${y - 8}" class="s" text-anchor="end">每日自動更新 · ${new Date().toISOString().slice(0, 10)} UTC</text>`);
-  y += 6;
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${y}" viewBox="0 0 ${WIDTH} ${y}" role="img" aria-label="${esc(USER)} stats">
-<style>text{font-family:${FONT};fill:${C.muted};font-variant-numeric:tabular-nums;text-rendering:geometricPrecision}.chip{font-size:11.5px;font-weight:500;fill:${C.fg}}.n{font-size:17px;font-weight:600;fill:${C.fg};letter-spacing:.2px}.t{font-size:13px;font-weight:600;fill:${C.fg}}.v{font-size:18px;font-weight:600;fill:${C.fg};letter-spacing:-.2px}.m{font-size:12px;font-weight:600;fill:${C.fg}}.l{font-size:11px}.s{font-size:11px;fill:${C.muted}}.k{fill:${C.fg};font-weight:500}.mono{font-family:${MONO};font-size:10.5px}</style>
+<style>text{font-family:${FONT};fill:${C.muted};font-variant-numeric:tabular-nums;text-rendering:geometricPrecision}.hub{font-family:${MONO};font-size:17px;font-weight:700;fill:${C.fg}}.chip{font-size:11.5px;font-weight:500;fill:${C.fg}}.n{font-size:17px;font-weight:600;fill:${C.fg};letter-spacing:.2px}.t{font-size:13px;font-weight:600;fill:${C.fg}}.v{font-size:18px;font-weight:600;fill:${C.fg};letter-spacing:-.2px}.m{font-size:12px;font-weight:600;fill:${C.fg}}.l{font-size:11px}.s{font-size:11px;fill:${C.muted}}.k{fill:${C.fg};font-weight:500}.mono{font-family:${MONO};font-size:10.5px}</style>
 <rect x="0.5" y="0.5" width="${WIDTH - 1}" height="${y - 1}" rx="14" fill="${C.bg}" stroke="${C.line}"/>
 ${parts.join("\n")}
 </svg>
 `;
 }
 
-const [profile, repos, tokens, asn] = await Promise.all([gql(PROFILE_QUERY, { login: USER }), fetchRepos(), fetchTokens(), fetchAsn()]);
-const iconSlugs = [...topLanguages(repos), ...modelShares(tokens.modelUsage), ...CHIPS].map((it) => it.icon).filter(Boolean);
-const [avatar, icons, omp, skills] = await Promise.all([
-  fetchDataUri(profile.avatarUrl), fetchIcons(iconSlugs), fetchDataUri(OMP_ICON), fetchDataUri(SKILL_ICONS),
+// Everything starts at once; only the icon fetch waits, since its slugs come from repos and tokens.
+const reposP = fetchRepos();
+const tokensP = fetchTokens();
+const iconsP = Promise.all([reposP, tokensP]).then(([repos, tokens]) =>
+  fetchIcons([...topLanguages(repos), ...modelShares(tokens.modelUsage), ...CHIPS].map((it) => it.icon).filter(Boolean)));
+const [profile, repos, tokens, asn, avatar, icons, omp, skills, logos] = await Promise.all([
+  gql(PROFILE_QUERY, { login: USER }), reposP, tokensP, fetchAsn(),
+  fetchDataUri(`https://github.com/${USER}.png?size=96`), iconsP, fetchDataUri(OMP_ICON), fetchDataUri(SKILL_ICONS),
+  Promise.all(Object.entries(ASN_LOGOS).map(async ([asn, file]) => [Number(asn), await loadLogo(file)])).then((e) => new Map(e)),
 ]);
 const images = new Map([["omp", omp], ["skills", skills]]);
-await mkdir(dirname(OUT), { recursive: true });
-await writeFile(OUT, render({ profile, repos, tokens, asn, avatar, icons, images }));
+const chipsDir = `${dirname(OUT)}/chips`;
+await mkdir(chipsDir, { recursive: true });
+await Promise.all([
+  writeFile(OUT, render({ profile, repos, tokens, asn, avatar, icons, images, logos })),
+  writeFile("README.md", readme()),
+  ...CHIPS.map((c) => writeFile(`${chipsDir}/${c.id}.svg`, chipSvg(c, icons, images))),
+]);
 console.log(`wrote ${OUT}`);
