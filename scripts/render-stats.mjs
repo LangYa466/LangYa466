@@ -1,15 +1,15 @@
-// Renders assets/stats.svg from GitHub GraphQL and tokens.ci; run daily by .github/workflows/stats.yml.
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname } from "node:path";
+// Renders README.md and its SVG tiles from GitHub GraphQL, tokens.ci and RIPEstat; run daily by .github/workflows/stats.yml.
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 
 const USER = process.env.GH_USER ?? "LangYa466";
 const ASN = process.env.ASN ?? "AS213876";
 const TOKEN = process.env.GITHUB_TOKEN;
-const OUT = process.env.OUT ?? "assets/stats.svg";
+const TILE_DIR = "assets/tiles";
 if (!TOKEN) throw new Error("GITHUB_TOKEN is required");
 
 const WIDTH = 800;
 const PAD = 24;
+const ROW_GAP = 12;
 const GUTTER = 16;
 const INSET = 18;
 const AVATAR = 44;
@@ -50,11 +50,17 @@ const LANG_ICONS = {
   Java: "openjdk", HTML: "html5", SCSS: "sass", Vue: "vuedotjs", "C++": "cplusplus", Shell: "gnubash", Dockerfile: "docker",
 };
 const ICON_CDN = "https://cdn.jsdelivr.net/npm/simple-icons@latest/icons";
-const SKILL_ICONS = "https://skillicons.dev/icons?i=java,kotlin,ts,js,nextjs,linux,git,postgres,redis,supabase,cloudflare,vercel&theme=dark&perline=12";
+const SKILL_ICONS = "https://skillicons.dev/icons?i=";
+const TECH = [
+  ["java", "https://dev.java/"], ["kotlin", "https://kotlinlang.org/"], ["ts", "https://www.typescriptlang.org/"],
+  ["js", "https://developer.mozilla.org/docs/Web/JavaScript"], ["nextjs", "https://nextjs.org/"], ["linux", "https://kernel.org/"],
+  ["git", "https://git-scm.com/"], ["postgres", "https://www.postgresql.org/"], ["redis", "https://redis.io/"],
+  ["supabase", "https://supabase.com/"], ["cloudflare", "https://www.cloudflare.com/"], ["vercel", "https://vercel.com/"],
+];
+const TECH_ICON = 48;
 const OMP_ICON = "https://raw.githubusercontent.com/can1357/oh-my-pi/main/assets/icon.svg";
-// Header chips, each rendered to its own SVG so README links stay clickable; `icon` is a simple-icons slug, `image` a fetched logo.
+// Header chips; `icon` is a simple-icons slug, `image` a fetched logo.
 const CHIPS = [
-  { id: "site", text: "langya.io", color: "#58a6ff", href: "https://langya.io/" },
   { id: "asn", text: "AS213876", sub: "BGP", color: "#58a6ff", href: "https://bgp.tools/as/213876" },
   { id: "omp", text: "oh-my-pi", image: "omp", href: "https://github.com/can1357/oh-my-pi" },
   { id: "claude", text: "Claude", icon: "claude", color: "#d97757", href: "https://claude.ai/" },
@@ -63,7 +69,6 @@ const CHIPS = [
 const CHIP_H = 24;
 const CHIP_GAP = 8;
 const CHAR_W = 6.3;
-const TECH_H = 54;
 
 const REPOS_QUERY = `query($login: String!, $after: String) {
   user(login: $login) {
@@ -319,89 +324,103 @@ function monthLabels(x, y, step, weeks) {
   return out.join("\n");
 }
 
-function chipSvg(c, icons, images) {
-  const path = c.icon && icons.get(c.icon);
-  const mark = path || c.image;
-  const w = 20 + (c.text.length + (c.sub ? c.sub.length + 1 : 0)) * CHAR_W + (mark ? 18 : 0);
-  const cy = 1 + CHIP_H / 2;
-  const out = [`<rect x="1" y="1" width="${w.toFixed(1)}" height="${CHIP_H}" rx="${CHIP_H / 2}" fill="${C.panel}" stroke="${C.border}"/>`];
-  let tx = 11;
-  if (path) out.push(`<svg x="${tx}" y="${cy - 6}" width="12" height="12" viewBox="0 0 24 24"><path d="${path}" fill="${c.color}"/></svg>`);
-  else if (c.image) out.push(`<image href="${images.get(c.image)}" x="${tx}" y="${cy - 6}" width="12" height="12"/>`);
-  if (mark) tx += 18;
-  const sub = c.sub ? ` <tspan style="fill:${C.muted}">${esc(c.sub)}</tspan>` : "";
-  out.push(`<text x="${tx}" y="${cy + 4}"${c.color && !path ? ` style="fill:${c.color}"` : ""}>${esc(c.text)}${sub}</text>`);
-  const W = Math.ceil(w + 2);
-  const H = CHIP_H + 2;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(c.text)}">
-<style>text{font-family:${FONT};font-size:11.5px;font-weight:500;fill:${C.fg}}</style>
-${out.join("\n")}
+// Shared by every tile so text renders identically across files.
+const STYLE = `<style>text{font-family:${FONT};fill:${C.muted};font-variant-numeric:tabular-nums;text-rendering:geometricPrecision}.hub{font-family:${MONO};font-size:17px;font-weight:700;fill:${C.fg}}.chip{font-size:11.5px;font-weight:500;fill:${C.fg}}.n{font-size:17px;font-weight:600;fill:${C.fg};letter-spacing:.2px}.t{font-size:13px;font-weight:600;fill:${C.fg}}.m{font-size:12px;font-weight:600;fill:${C.fg}}.l{font-size:11px}.s{font-size:11px;fill:${C.muted}}.k{fill:${C.fg};font-weight:500}.mono{font-family:${MONO};font-size:10.5px}</style>`;
+
+const svgDoc = (w, h, body, label) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(label)}">
+${STYLE}
+${body}
 </svg>
 `;
+
+const chipWidth = (c) => 20 + (c.text.length + (c.sub ? c.sub.length + 1 : 0)) * CHAR_W + (c.icon || c.image ? 18 : 0);
+
+function chipBody(c, x, cy, icons, images) {
+  const path = c.icon && icons.get(c.icon);
+  const out = [`<rect x="${x.toFixed(1)}" y="${cy - CHIP_H / 2}" width="${chipWidth(c).toFixed(1)}" height="${CHIP_H}" rx="${CHIP_H / 2}" fill="${C.panel}" stroke="${C.border}"/>`];
+  let tx = x + 10;
+  if (path) out.push(`<svg x="${tx.toFixed(1)}" y="${cy - 6}" width="12" height="12" viewBox="0 0 24 24"><path d="${path}" fill="${c.color}"/></svg>`);
+  else if (c.image) out.push(`<image href="${images.get(c.image)}" x="${tx.toFixed(1)}" y="${cy - 6}" width="12" height="12"/>`);
+  if (c.icon || c.image) tx += 18;
+  const sub = c.sub ? ` <tspan style="fill:${C.muted}">${esc(c.sub)}</tspan>` : "";
+  out.push(`<text x="${tx.toFixed(1)}" y="${cy + 4}" class="chip"${c.color && !path ? ` style="fill:${c.color}"` : ""}>${esc(c.text)}${sub}</text>`);
+  return out.join("");
 }
 
-function readme() {
-  const chips = CHIPS.map((c) => `<a href="${c.href}"><img src="./assets/chips/${c.id}.svg" alt="${esc(c.text)}" /></a>`).join("\n");
-  return `<!-- Generated by scripts/render-stats.mjs; edit the script, not this file. -->
-<div align="center">
-
-${chips}
-
-<a href="https://langya.io/"><img width="100%" src="./assets/stats.svg" alt="${USER}" /></a>
-
-</div>
-`;
-}
-
-function render({ profile, repos, tokens, asn, avatar, icons, images, logos }) {
+// GitHub shows README SVGs as <img>, so links inside an SVG never work; each clickable element is its own tile instead.
+// Returns rows of { id, href, w, h, svg } whose widths sum to WIDTH, laid out edge to edge by the README.
+function tiles({ profile, repos, tokens, asn, avatar, icons, images, logos, techIcons }) {
   const cc = profile.contributionsCollection;
   const weeks = cc.contributionCalendar.weeks.map((w) => w.contributionDays.map((d) => ({ date: d.date, count: d.contributionCount })));
   const withPath = (it) => ({ ...it, path: it.icon && icons.get(it.icon) });
-  const langs = topLanguages(repos).map(withPath);
   const daily = new Map(tokens.contributions.map((c) => [c.date, c.totals]));
   const inner = WIDTH - PAD * 2;
-  const parts = [];
+  const half = ROW_GAP / 2;
+  const rows = [];
 
-  let y = PAD;
-  const cx = PAD + AVATAR / 2;
-  const cy = y + AVATAR / 2;
-  parts.push(`<clipPath id="av"><circle cx="${cx}" cy="${cy}" r="${AVATAR / 2}"/></clipPath>
-<image href="${avatar}" x="${PAD}" y="${y}" width="${AVATAR}" height="${AVATAR}" clip-path="url(#av)"/>
-<circle cx="${cx}" cy="${cy}" r="${AVATAR / 2}" fill="none" stroke="${C.border}"/>
-<text x="${PAD + AVATAR + 14}" y="${y + 20}" class="n">${esc(profile.name ?? USER)}</text>
-<text x="${PAD + AVATAR + 14}" y="${y + 38}" class="l">@${esc(USER)}</text>
-<text x="${WIDTH - PAD}" y="${y + 20}" class="s" text-anchor="end">每日自動更新</text>
-<text x="${WIDTH - PAD}" y="${y + 38}" class="s" text-anchor="end">${new Date().toISOString().slice(0, 10)} UTC</text>`);
-  y += AVATAR + 20;
+  const headerH = AVATAR + 20 + ROW_GAP;
+  const cy = headerH / 2;
+  const chipTiles = CHIPS.map((c, i) => {
+    const w = Math.ceil(CHIP_GAP + chipWidth(c) + (i === CHIPS.length - 1 ? PAD : 0));
+    return { id: `chip-${c.id}`, href: c.href, w, h: headerH, svg: svgDoc(w, headerH, chipBody(c, CHIP_GAP, cy, icons, images), c.text) };
+  });
+  const profileW = WIDTH - chipTiles.reduce((s, t) => s + t.w, 0);
+  const ay = cy - AVATAR / 2;
+  const ax = PAD + 12;
+  rows.push([{
+    id: "profile", href: `https://github.com/${USER}`, w: profileW, h: headerH,
+    svg: svgDoc(profileW, headerH, `<rect x="${PAD}" y="${half}" width="${profileW - PAD - CHIP_GAP}" height="${headerH - ROW_GAP}" rx="10" fill="${C.panel}" stroke="${C.line}"/>
+<clipPath id="av"><circle cx="${ax + AVATAR / 2}" cy="${cy}" r="${AVATAR / 2 - 6}"/></clipPath>
+<image href="${avatar}" x="${ax + 6}" y="${ay + 6}" width="${AVATAR - 12}" height="${AVATAR - 12}" clip-path="url(#av)"/>
+<text x="${ax + AVATAR + 4}" y="${cy - 2}" class="n">${esc(profile.name ?? USER)}</text>
+<text x="${ax + AVATAR + 4}" y="${cy + 14}" class="l">@${esc(USER)}</text>`, USER),
+  }, ...chipTiles]);
 
-  parts.push(`<image href="${images.get("skills")}" x="${PAD}" y="${y}" width="${inner}" height="${TECH_H}"/>`);
-  y += TECH_H + 20;
+  const slot = inner / TECH.length;
+  const techH = TECH_ICON + ROW_GAP;
+  rows.push(TECH.map(([id, href], i) => {
+    const lead = i === 0 ? PAD : 0;
+    const w = slot + lead + (i === TECH.length - 1 ? PAD : 0);
+    const body = `<image href="${techIcons.get(id)}" x="${(lead + (slot - TECH_ICON) / 2).toFixed(1)}" y="${half}" width="${TECH_ICON}" height="${TECH_ICON}"/>`;
+    return { id: `tech-${id}`, href, w, h: techH, svg: svgDoc(w.toFixed(2), techH, body, id) };
+  }));
 
   const halfW = (inner - GUTTER) / 2;
-  const ax = PAD + halfW + GUTTER;
-  parts.push(sharePanel(PAD, y, halfW, langs));
-  parts.push(sharePanel(ax, y, halfW, modelShares(tokens.modelUsage).map(withPath)));
-  y += SHARE_H + GUTTER;
+  const shareH = SHARE_H + ROW_GAP;
+  rows.push([
+    { id: "languages", href: `https://github.com/${USER}?tab=repositories`, w: WIDTH / 2, h: shareH,
+      svg: svgDoc(WIDTH / 2, shareH, sharePanel(PAD, half, halfW, topLanguages(repos).map(withPath)), "languages") },
+    { id: "models", href: `https://tokens.ci/u/${USER}`, w: WIDTH / 2, h: shareH,
+      svg: svgDoc(WIDTH / 2, shareH, sharePanel(GUTTER / 2, half, halfW, modelShares(tokens.modelUsage).map(withPath)), "models") },
+  ]);
 
-  parts.push(asnPanel(PAD, y, inner, asn, logos));
-  y += ASN_H + GUTTER;
+  const asnH = ASN_H + ROW_GAP;
+  rows.push([{ id: "asn", href: `https://bgp.tools/as/${ASN.slice(2)}`, w: WIDTH, h: asnH, svg: svgDoc(WIDTH, asnH, asnPanel(PAD, half, inner, asn, logos), ASN) }]);
 
   const gridX = PAD + INSET + LABEL_W;
   const step = (inner - INSET * 2 - LABEL_W) / weeks.length;
   const mapH = 7 * step;
   const actH = 54 + mapH * 2 + 14 + 18;
-  parts.push(panel(PAD, y, inner, actH, "活動 · 過去一年", C.muted));
-  parts.push(monthLabels(gridX, y + 50, step, weeks));
-  const mapY = y + 58;
-  parts.push(heatmap(gridX, mapY, step, "GitHub", `${compact(cc.contributionCalendar.totalContributions)} 次貢獻`, weeks, (d) => d.count, C.gh, (v) => `${v} contributions`));
-  parts.push(heatmap(gridX, mapY + mapH + 14, step, "AI", `${compact(tokens.stats.totalTokens)} tokens`, weeks, (d) => daily.get(d.date)?.tokens ?? 0, C.ai, (v) => `${compact(v)} tokens`));
-  y += actH + PAD;
+  const y = half;
+  const activity = [
+    panel(PAD, y, inner, actH, "活動 · 過去一年", C.muted),
+    `<text x="${WIDTH - PAD - INSET}" y="${y + 26}" class="s" text-anchor="end">每日自動更新 · ${new Date().toISOString().slice(0, 10)} UTC</text>`,
+    monthLabels(gridX, y + 50, step, weeks),
+    heatmap(gridX, y + 58, step, "GitHub", `${compact(cc.contributionCalendar.totalContributions)} 次貢獻`, weeks, (d) => d.count, C.gh, (v) => `${v} contributions`),
+    heatmap(gridX, y + 58 + mapH + 14, step, "AI", `${compact(tokens.stats.totalTokens)} tokens`, weeks, (d) => daily.get(d.date)?.tokens ?? 0, C.ai, (v) => `${compact(v)} tokens`),
+  ].join("\n");
+  const activityH = Math.ceil(actH + ROW_GAP);
+  rows.push([{ id: "activity", href: `https://github.com/${USER}`, w: WIDTH, h: activityH, svg: svgDoc(WIDTH, activityH, activity, "activity") }]);
+  return rows;
+}
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${y}" viewBox="0 0 ${WIDTH} ${y}" role="img" aria-label="${esc(USER)} stats">
-<style>text{font-family:${FONT};fill:${C.muted};font-variant-numeric:tabular-nums;text-rendering:geometricPrecision}.hub{font-family:${MONO};font-size:17px;font-weight:700;fill:${C.fg}}.chip{font-size:11.5px;font-weight:500;fill:${C.fg}}.n{font-size:17px;font-weight:600;fill:${C.fg};letter-spacing:.2px}.t{font-size:13px;font-weight:600;fill:${C.fg}}.v{font-size:18px;font-weight:600;fill:${C.fg};letter-spacing:-.2px}.m{font-size:12px;font-weight:600;fill:${C.fg}}.l{font-size:11px}.s{font-size:11px;fill:${C.muted}}.k{fill:${C.fg};font-weight:500}.mono{font-family:${MONO};font-size:10.5px}</style>
-<rect x="0.5" y="0.5" width="${WIDTH - 1}" height="${y - 1}" rx="14" fill="${C.bg}" stroke="${C.line}"/>
-${parts.join("\n")}
-</svg>
+// Tiles in a row sit edge to edge (no whitespace between tags) and scale together via percentage widths.
+function readme(rows) {
+  const row = (r) => r.map((t) => `<a href="${t.href}"><img width="${((t.w / WIDTH) * 100).toFixed(3)}%" src="./${TILE_DIR}/${t.id}.svg" alt="${esc(t.id)}" /></a>`).join("");
+  return `<!-- Generated by scripts/render-stats.mjs; edit the script, not this file. -->
+<div align="center">
+${rows.map(row).join("<br>\n")}
+</div>
 `;
 }
 
@@ -410,17 +429,17 @@ const reposP = fetchRepos();
 const tokensP = fetchTokens();
 const iconsP = Promise.all([reposP, tokensP]).then(([repos, tokens]) =>
   fetchIcons([...topLanguages(repos), ...modelShares(tokens.modelUsage), ...CHIPS].map((it) => it.icon).filter(Boolean)));
-const [profile, repos, tokens, asn, avatar, icons, omp, skills, logos] = await Promise.all([
+const techP = Promise.all(TECH.map(async ([id]) => [id, await fetchDataUri(`${SKILL_ICONS}${id}&theme=dark`)])).then((e) => new Map(e));
+const logosP = Promise.all(Object.entries(ASN_LOGOS).map(async ([asn, file]) => [Number(asn), await loadLogo(file)])).then((e) => new Map(e));
+const [profile, repos, tokens, asn, avatar, icons, omp, techIcons, logos] = await Promise.all([
   gql(PROFILE_QUERY, { login: USER }), reposP, tokensP, fetchAsn(),
-  fetchDataUri(`https://github.com/${USER}.png?size=96`), iconsP, fetchDataUri(OMP_ICON), fetchDataUri(SKILL_ICONS),
-  Promise.all(Object.entries(ASN_LOGOS).map(async ([asn, file]) => [Number(asn), await loadLogo(file)])).then((e) => new Map(e)),
+  fetchDataUri(`https://github.com/${USER}.png?size=96`), iconsP, fetchDataUri(OMP_ICON), techP, logosP,
 ]);
-const images = new Map([["omp", omp], ["skills", skills]]);
-const chipsDir = `${dirname(OUT)}/chips`;
-await mkdir(chipsDir, { recursive: true });
+const rows = tiles({ profile, repos, tokens, asn, avatar, icons, images: new Map([["omp", omp]]), logos, techIcons });
+await rm(TILE_DIR, { recursive: true, force: true });
+await mkdir(TILE_DIR, { recursive: true });
 await Promise.all([
-  writeFile(OUT, render({ profile, repos, tokens, asn, avatar, icons, images, logos })),
-  writeFile("README.md", readme()),
-  ...CHIPS.map((c) => writeFile(`${chipsDir}/${c.id}.svg`, chipSvg(c, icons, images))),
+  writeFile("README.md", readme(rows)),
+  ...rows.flat().map((t) => writeFile(`${TILE_DIR}/${t.id}.svg`, t.svg)),
 ]);
-console.log(`wrote ${OUT}`);
+console.log(`wrote ${rows.flat().length} tiles to ${TILE_DIR}`);
