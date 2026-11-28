@@ -10,22 +10,16 @@
 
 <div align="center">
 
-<img src="https://skillicons.dev/icons?i=java,kotlin,ts,js,vue,nextjs,rust,androidstudio,linux,git,postgres,redis,supabase,cloudflare,vercel&theme=dark&perline=8" alt="Tech stack" />
+<img src="https://skillicons.dev/icons?i=java,kotlin,ts,js,vue,nextjs,rust,androidstudio,linux,git,postgres,redis,supabase,cloudflare,vercel&theme=dark&perline=5" alt="Tech stack" />
 
-<img src="https://img.shields.io/badge/BGP-AS213876-1f6feb?style=flat-square" alt="BGP" />
-<img src="https://img.shields.io/badge/BIRD-routing-2ea043?style=flat-square" alt="BIRD" />
-<img src="https://img.shields.io/badge/oh--my--pi-agent-8957e5?style=flat-square" alt="oh-my-pi" />
-<img src="https://img.shields.io/badge/Claude-D97757?style=flat-square&logo=claude&logoColor=white" alt="Claude" />
-<img src="https://img.shields.io/badge/DeepSeek-4D6BFE?style=flat-square&logo=deepseek&logoColor=white" alt="DeepSeek" />
+<img src="https://img.shields.io/badge/BGP-AS213876-1f6feb?style=flat-square" alt="BGP" /> <img src="https://img.shields.io/badge/BIRD-routing-2ea043?style=flat-square" alt="BIRD" /> <img src="https://img.shields.io/badge/oh--my--pi-agent-8957e5?style=flat-square" alt="oh-my-pi" /> <img src="https://img.shields.io/badge/Claude-D97757?style=flat-square&logo=claude&logoColor=white" alt="Claude" /> <img src="https://img.shields.io/badge/DeepSeek-4D6BFE?style=flat-square&logo=deepseek&logoColor=white" alt="DeepSeek" />
 
 </div>
 
-## 統計 · Stats
+## 統計
 
 <div align="center">
 
 <a href="https://tokens.ci/u/LangYa466"><img width="100%" src="./assets/stats.svg" alt="GitHub and AI usage stats" /></a>
 
 </div>
-
-<img width="100%" src="https://capsule-render.vercel.app/api?type=waving&color=0:0d1117,50:1f6feb,100:0d1117&height=100&section=footer" alt="" />

@@ -3,6 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 
 const USER = process.env.GH_USER ?? "LangYa466";
+const ASN = process.env.ASN ?? "AS213876";
 const TOKEN = process.env.GITHUB_TOKEN;
 const OUT = process.env.OUT ?? "assets/stats.svg";
 if (!TOKEN) throw new Error("GITHUB_TOKEN is required");
@@ -13,6 +14,9 @@ const GUTTER = 16;
 const INSET = 18;
 const AVATAR = 44;
 const PANEL_H = 190;
+const SHARE_H = 108;
+const ASN_H = 112;
+const PILL_NAME_MAX = 22;
 const MAX_BARS = 6;
 const LABEL_W = 70;
 const CELL_GAP = 2.5;
@@ -27,6 +31,16 @@ const C = {
   gh: ["#0c2d6b", "#1158c7", "#388bfd", "#79c0ff"],
   ai: ["#271052", "#553098", "#8957e5", "#d2a8ff"],
 };
+// First matching pattern names the family; order matters (opus before generic claude).
+const MODEL_FAMILIES = [
+  [/deepseek/i, "DeepSeek", "#4d6bfe"],
+  [/opus/i, "Opus", "#d97757"],
+  [/sonnet/i, "Sonnet", "#e8a87c"],
+  [/haiku|claude/i, "Claude", "#f0c9a8"],
+  [/gpt|codex|^o\d/i, "GPT", "#10a37f"],
+  [/gemini/i, "Gemini", "#8e75f7"],
+];
+const OTHER_MODEL = ["其他", "#6e7681"];
 
 const REPOS_QUERY = `query($login: String!, $after: String) {
   user(login: $login) {
@@ -100,6 +114,41 @@ async function fetchTokens() {
   return res.json();
 }
 
+async function ripe(endpoint) {
+  const res = await fetch(`https://stat.ripe.net/data/${endpoint}/data.json?resource=${ASN}&sourceapp=${USER}-readme`);
+  if (!res.ok) throw new Error(`RIPEstat ${endpoint} failed: ${res.status}`);
+  return (await res.json()).data;
+}
+
+async function fetchAsn() {
+  const [overview, prefixes, neighbours] = await Promise.all([ripe("as-overview"), ripe("announced-prefixes"), ripe("asn-neighbours")]);
+  // "left" neighbours sit upstream of the ASN in observed AS paths.
+  const upstreamAsns = neighbours.neighbours.filter((n) => n.type === "left").sort((a, b) => b.power - a.power).map((n) => n.asn);
+  const upstreams = await Promise.all(upstreamAsns.map(async (asn) => {
+    const res = await fetch(`https://stat.ripe.net/data/as-overview/data.json?resource=AS${asn}&sourceapp=${USER}-readme`);
+    const holder = res.ok ? (await res.json()).data.holder : "";
+    return { asn, name: holder.split(/\s+-\s+|,/)[0].trim() };
+  }));
+  const list = prefixes.prefixes.map((p) => p.prefix);
+  return {
+    holder: overview.holder,
+    v4: list.filter((p) => !p.includes(":")).length,
+    v6: list.filter((p) => p.includes(":")).length,
+    upstreams,
+  };
+}
+
+function modelShares(modelUsage) {
+  const sums = new Map();
+  for (const m of modelUsage) {
+    const [, name, color] = MODEL_FAMILIES.find(([re]) => re.test(m.model)) ?? [null, ...OTHER_MODEL];
+    const prev = sums.get(name) ?? { name, color, size: 0 };
+    sums.set(name, { ...prev, size: prev.size + m.tokens });
+  }
+  const total = [...sums.values()].reduce((s, f) => s + f.size, 0);
+  return [...sums.values()].sort((a, b) => b.size - a.size).map((f) => ({ ...f, pct: (f.size / total) * 100 }));
+}
+
 // GitHub serves README images through camo, which blocks external URLs inside SVGs, so the avatar is inlined.
 async function fetchDataUri(url) {
   const res = await fetch(url);
@@ -138,6 +187,54 @@ function topLanguages(repos) {
   const top = [...sizes.values()].sort((a, b) => b.size - a.size).slice(0, LANG_LIMIT);
   const total = top.reduce((sum, l) => sum + l.size, 0);
   return top.map((l) => ({ ...l, pct: (l.size / total) * 100 }));
+}
+
+function sharePanel(x, y, w, title, color, items) {
+  const out = [panel(x, y, w, SHARE_H, title, color)];
+  const barX = x + INSET;
+  const barW = w - INSET * 2;
+  const barY = y + 40;
+  const segGap = 3;
+  const minSeg = 4;
+  // Tiny shares get a visible minimum; the rest scale so the bar never overflows.
+  const raw = items.map((it) => Math.max((it.pct / 100) * barW, minSeg));
+  const scale = (barW - segGap * (items.length - 1)) / raw.reduce((s, v) => s + v, 0);
+  let bx = barX;
+  items.forEach((it, i) => {
+    const segW = raw[i] * scale;
+    out.push(`<rect x="${bx.toFixed(1)}" y="${barY}" width="${segW.toFixed(1)}" height="8" rx="4" fill="${it.color}"><title>${esc(it.name)} ${it.pct.toFixed(1)}%</title></rect>`);
+    bx += segW + segGap;
+  });
+  const cols = 3;
+  const colW = barW / cols;
+  items.slice(0, cols * 2).forEach((it, i) => {
+    const lx = barX + (i % cols) * colW;
+    const ly = barY + 30 + Math.floor(i / cols) * 20;
+    out.push(`<circle cx="${lx + 4}" cy="${ly - 4}" r="4" fill="${it.color}"/><text x="${lx + 13}" y="${ly}" class="s"><tspan class="k">${esc(it.name)}</tspan>  ${it.pct.toFixed(1)}%</text>`);
+  });
+  return out.join("\n");
+}
+
+function asnPanel(x, y, w, asn) {
+  const out = [panel(x, y, w, ASN_H, `${ASN} · ${asn.holder.split(/\s+/)[0]}`, C.gh[2])];
+  out.push(`<text x="${x + w - INSET}" y="${y + 26}" class="s" text-anchor="end">RIPEstat</text>`);
+  const chips = [[asn.v6, "IPv6 prefixes"], [asn.v4, "IPv4 prefixes"], [asn.upstreams.length, "Upstreams"]];
+  const chipW = 82;
+  chips.forEach(([value, label], i) => {
+    const cx = x + INSET + i * chipW;
+    if (i > 0) out.push(`<line x1="${cx - 10}" y1="${y + 48}" x2="${cx - 10}" y2="${y + 92}" stroke="${C.line}"/>`);
+    out.push(`<text x="${cx}" y="${y + 70}" class="v">${value}</text><text x="${cx}" y="${y + 88}" class="s">${esc(label)}</text>`);
+  });
+  // Upstream pills, two columns right of the chips.
+  const pillX = x + INSET + chips.length * chipW + 6;
+  const pillW = (x + w - INSET - pillX - 8) / 2;
+  asn.upstreams.slice(0, 6).forEach((u, i) => {
+    const px = pillX + (i % 2) * (pillW + 8);
+    const py = y + 44 + Math.floor(i / 2) * 22;
+    const name = u.name.length > PILL_NAME_MAX ? `${u.name.slice(0, PILL_NAME_MAX - 1)}…` : u.name;
+    out.push(`<rect x="${px.toFixed(1)}" y="${py}" width="${pillW.toFixed(1)}" height="18" rx="9" fill="${C.bg}" stroke="${C.line}"/><text x="${(px + 10).toFixed(1)}" y="${py + 12.5}" class="s"><tspan class="k">AS${u.asn}</tspan> ${esc(name)}</text>`);
+  });
+  return out.join("\n");
 }
 
 // Maps values onto 4 color levels by quartile of the non-zero values.
@@ -217,7 +314,7 @@ function monthLabels(x, y, step, weeks) {
   return out.join("\n");
 }
 
-function render({ profile, repos, tokens, years, avatar }) {
+function render({ profile, repos, tokens, years, asn, avatar }) {
   const cc = profile.contributionsCollection;
   const weeks = cc.contributionCalendar.weeks.map((w) => w.contributionDays.map((d) => ({ date: d.date, count: d.contributionCount })));
   const today = new Date().toISOString().slice(0, 10);
@@ -286,24 +383,12 @@ function render({ profile, repos, tokens, years, avatar }) {
   }));
   y += PANEL_H + GUTTER;
 
-  const langH = 92;
-  parts.push(panel(PAD, y, inner, langH, "語言", C.muted));
-  const barX = PAD + INSET;
-  const barW = inner - INSET * 2;
-  const barY = y + 40;
-  const segGap = 3;
-  let bx = barX;
-  langs.forEach((l, i) => {
-    const w = Math.max((l.pct / 100) * barW - (i < langs.length - 1 ? segGap : 0), 2);
-    parts.push(`<rect x="${bx.toFixed(1)}" y="${barY}" width="${w.toFixed(1)}" height="8" rx="4" fill="${l.color}"/>`);
-    bx += w + segGap;
-  });
-  const legendW = barW / langs.length;
-  langs.forEach((l, i) => {
-    const lx = barX + i * legendW;
-    parts.push(`<circle cx="${lx + 4}" cy="${barY + 30}" r="4" fill="${l.color}"/><text x="${lx + 14}" y="${barY + 34}" class="s"><tspan class="k">${esc(l.name)}</tspan>  ${l.pct.toFixed(1)}%</text>`);
-  });
-  y += langH + GUTTER;
+  parts.push(sharePanel(PAD, y, halfW, "語言", C.gh[3], langs));
+  parts.push(sharePanel(ax, y, halfW, "AI 模型 · tokens 占比", C.ai[3], modelShares(tokens.modelUsage)));
+  y += SHARE_H + GUTTER;
+
+  parts.push(asnPanel(PAD, y, inner, asn));
+  y += ASN_H + GUTTER;
 
   const gridX = PAD + INSET + LABEL_W;
   const step = (inner - INSET * 2 - LABEL_W) / weeks.length;
@@ -324,8 +409,8 @@ ${parts.join("\n")}
 `;
 }
 
-const [profile, repos, tokens] = await Promise.all([gql(PROFILE_QUERY, { login: USER }), fetchRepos(), fetchTokens()]);
+const [profile, repos, tokens, asn] = await Promise.all([gql(PROFILE_QUERY, { login: USER }), fetchRepos(), fetchTokens(), fetchAsn()]);
 const [years, avatar] = await Promise.all([fetchYears(profile.createdAt), fetchDataUri(profile.avatarUrl)]);
 await mkdir(dirname(OUT), { recursive: true });
-await writeFile(OUT, render({ profile, repos, tokens, years, avatar }));
+await writeFile(OUT, render({ profile, repos, tokens, years, asn, avatar }));
 console.log(`wrote ${OUT}`);
