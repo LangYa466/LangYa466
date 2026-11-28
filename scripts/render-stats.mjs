@@ -12,7 +12,8 @@ const PAD = 24;
 const GUTTER = 16;
 const INSET = 18;
 const AVATAR = 44;
-const ROW_H = 54;
+const PANEL_H = 190;
+const MAX_BARS = 6;
 const LABEL_W = 70;
 const CELL_GAP = 2.5;
 const LANG_LIMIT = 6;
@@ -38,6 +39,7 @@ const REPOS_QUERY = `query($login: String!, $after: String) {
 const PROFILE_QUERY = `query($login: String!) {
   user(login: $login) {
     name
+    createdAt
     avatarUrl(size: 96)
     pullRequests { totalCount }
     issues { totalCount }
@@ -69,6 +71,27 @@ async function fetchRepos() {
     after = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;
   } while (after);
   return repos;
+}
+
+// contributionsCollection spans at most one year, so all-time totals need one alias per year.
+async function fetchYears(createdAt) {
+  const first = new Date(createdAt).getUTCFullYear();
+  const last = new Date().getUTCFullYear();
+  const years = Array.from({ length: last - first + 1 }, (_, i) => first + i);
+  const fields = years.map((y) => `y${y}: contributionsCollection(from: "${y}-01-01T00:00:00Z", to: "${y}-12-31T23:59:59Z") {
+    totalCommitContributions restrictedContributionsCount
+    contributionCalendar { totalContributions weeks { contributionDays { date contributionCount } } }
+  }`).join("\n");
+  const user = await gql(`query($login: String!) { user(login: $login) { ${fields} } }`, { login: USER });
+  return years.map((year) => {
+    const c = user[`y${year}`];
+    return {
+      year,
+      total: c.contributionCalendar.totalContributions,
+      commits: c.totalCommitContributions + c.restrictedContributionsCount,
+      days: c.contributionCalendar.weeks.flatMap((w) => w.contributionDays).map((d) => ({ date: d.date, count: d.contributionCount })),
+    };
+  });
 }
 
 async function fetchTokens() {
@@ -130,13 +153,37 @@ function panel(x, y, w, h, title, color) {
 <text x="${x + INSET + 14}" y="${y + 26}" class="t">${esc(title)}</text>`;
 }
 
-function metrics(x, y, w, items, cols) {
-  const colW = (w - INSET * 2) / cols;
-  return items.map(([value, label], i) => {
-    const mx = x + INSET + (i % cols) * colW;
-    const my = y + Math.floor(i / cols) * ROW_H;
-    return `<text x="${mx}" y="${my + 20}" class="v">${esc(value)}</text><text x="${mx}" y="${my + 38}" class="l">${esc(label)}</text>`;
-  }).join("\n");
+// Panel body: hero number on the left, mini bar chart on the right, a row of chips below a divider.
+function statPanel(x, y, w, { title, color, aside, hero, heroLabel, bars, chips }) {
+  const out = [panel(x, y, w, PANEL_H, title, color)];
+  if (aside) out.push(`<text x="${x + w - INSET}" y="${y + 26}" class="s" text-anchor="end">${esc(aside)}</text>`);
+  out.push(`<text x="${x + INSET}" y="${y + 84}" class="hero" style="fill:${color}">${esc(hero)}</text>`);
+  out.push(`<text x="${x + INSET}" y="${y + 104}" class="l">${esc(heroLabel)}</text>`);
+
+  const chartX = x + w * 0.48;
+  const chartW = x + w - INSET - chartX;
+  const chartTop = y + 46;
+  const chartH = 56;
+  const max = Math.max(...bars.map((b) => b.value), 1);
+  const slot = chartW / bars.length;
+  const barW = Math.min(slot * 0.62, 22);
+  bars.forEach((b, i) => {
+    const h = Math.max((b.value / max) * chartH, 2);
+    const bx = chartX + i * slot + (slot - barW) / 2;
+    const opacity = (0.45 + 0.55 * (b.value / max)).toFixed(2);
+    out.push(`<rect x="${bx.toFixed(1)}" y="${(chartTop + chartH - h).toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${color}" fill-opacity="${opacity}"><title>${esc(b.label)} · ${esc(b.tip)}</title></rect>`);
+    out.push(`<text x="${(bx + barW / 2).toFixed(1)}" y="${chartTop + chartH + 14}" class="s" text-anchor="middle">${esc(b.label)}</text>`);
+  });
+
+  const lineY = y + 124;
+  out.push(`<line x1="${x + INSET}" y1="${lineY}" x2="${x + w - INSET}" y2="${lineY}" stroke="${C.line}"/>`);
+  const chipW = (w - INSET * 2) / chips.length;
+  chips.forEach(([value, label], i) => {
+    const cx = x + INSET + i * chipW;
+    if (i > 0) out.push(`<line x1="${cx - 8}" y1="${lineY + 16}" x2="${cx - 8}" y2="${lineY + 50}" stroke="${C.line}"/>`);
+    out.push(`<text x="${cx}" y="${lineY + 32}" class="v">${esc(value)}</text><text x="${cx}" y="${lineY + 48}" class="s">${esc(label)}</text>`);
+  });
+  return out.join("\n");
 }
 
 function swatches(x, y, palette) {
@@ -170,10 +217,15 @@ function monthLabels(x, y, step, weeks) {
   return out.join("\n");
 }
 
-function render({ profile, repos, tokens, avatar }) {
+function render({ profile, repos, tokens, years, avatar }) {
   const cc = profile.contributionsCollection;
   const weeks = cc.contributionCalendar.weeks.map((w) => w.contributionDays.map((d) => ({ date: d.date, count: d.contributionCount })));
-  const { current, longest } = streaks(weeks.flat());
+  const today = new Date().toISOString().slice(0, 10);
+  const allDays = [...new Map(years.flatMap((y) => y.days).filter((d) => d.date <= today).map((d) => [d.date, d])).values()]
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const { current, longest } = streaks(allDays);
+  const totalContrib = years.reduce((s, y) => s + y.total, 0);
+  const totalCommits = years.reduce((s, y) => s + y.commits, 0);
   const stars = repos.reduce((sum, r) => sum + r.stargazerCount, 0);
   const langs = topLanguages(repos);
   const daily = new Map(tokens.contributions.map((c) => [c.date, c.totals]));
@@ -182,6 +234,11 @@ function render({ profile, repos, tokens, avatar }) {
     .filter((c) => c.date > recentFrom)
     .reduce((s, c) => ({ tokens: s.tokens + c.totals.tokens, cost: s.cost + c.totals.cost }), { tokens: 0, cost: 0 });
   const st = tokens.stats;
+  const monthly = [...tokens.contributions.reduce((m, c) => {
+    const key = c.date.slice(0, 7);
+    const prev = m.get(key) ?? { month: key, tokens: 0, cost: 0 };
+    return m.set(key, { month: key, tokens: prev.tokens + c.totals.tokens, cost: prev.cost + c.totals.cost });
+  }, new Map()).values()].sort((a, b) => a.month.localeCompare(b.month));
   const inner = WIDTH - PAD * 2;
   const parts = [];
 
@@ -198,28 +255,36 @@ function render({ profile, repos, tokens, avatar }) {
   y += AVATAR + 20;
 
   const halfW = (inner - GUTTER) / 2;
-  const statH = 44 + ROW_H * 2 + 4;
-  parts.push(panel(PAD, y, halfW, statH, "GitHub", C.gh[2]));
-  parts.push(metrics(PAD, y + 44, halfW, [
-    [compact(stars), "Stars"],
-    [compact(cc.totalCommitContributions + cc.restrictedContributionsCount), "Commits · 近一年"],
-    [`${current} 天`, "目前連續"],
-    [compact(profile.pullRequests.totalCount), "Pull Requests"],
-    [compact(profile.issues.totalCount), "Issues"],
-    [`${longest} 天`, "最長連續"],
-  ], 3));
+  parts.push(statPanel(PAD, y, halfW, {
+    title: "GitHub",
+    color: C.gh[3],
+    aside: `since ${years[0].year}`,
+    hero: compact(totalContrib),
+    heroLabel: `總貢獻 · ${compact(totalCommits)} commits`,
+    bars: years.slice(-MAX_BARS).map((y) => ({ label: `'${String(y.year).slice(2)}`, value: y.total, tip: `${y.total} contributions` })),
+    chips: [
+      [compact(stars), "Stars"],
+      [compact(profile.pullRequests.totalCount), "PRs"],
+      [compact(profile.issues.totalCount), "Issues"],
+      [`${current}/${longest}`, "連續 目前/最長"],
+    ],
+  }));
   const ax = PAD + halfW + GUTTER;
-  parts.push(panel(ax, y, halfW, statH, "AI · tokens.ci", C.ai[2]));
-  parts.push(`<text x="${ax + halfW - INSET}" y="${y + 26}" class="s" text-anchor="end">排名 #${tokens.user.rank}</text>`);
-  parts.push(metrics(ax, y + 44, halfW, [
-    [compact(st.totalTokens), "總 Tokens"],
-    [`$${compact(st.totalCost)}`, "總花費"],
-    [`${st.activeDays} 天`, "活躍天數"],
-    [compact(recent.tokens), `Tokens · 近 ${RECENT_DAYS} 天`],
-    [`$${compact(recent.cost)}`, `花費 · 近 ${RECENT_DAYS} 天`],
-    [compact(st.sessionCount), "Sessions"],
-  ], 3));
-  y += statH + GUTTER;
+  parts.push(statPanel(ax, y, halfW, {
+    title: "AI Tokens",
+    color: C.ai[3],
+    aside: `tokens.ci · #${tokens.user.rank}`,
+    hero: compact(st.totalTokens),
+    heroLabel: `總 tokens · since ${tokens.dateRange.start.slice(0, 7)}`,
+    bars: monthly.slice(-MAX_BARS).map((m) => ({ label: `${Number(m.month.slice(5))}月`, value: m.tokens, tip: `${compact(m.tokens)} tokens · $${compact(m.cost)}` })),
+    chips: [
+      [`$${compact(st.totalCost)}`, "總花費"],
+      [`${st.activeDays}`, "活躍天數"],
+      [compact(st.sessionCount), "Sessions"],
+      [compact(recent.tokens), `近 ${RECENT_DAYS} 天`],
+    ],
+  }));
+  y += PANEL_H + GUTTER;
 
   const langH = 92;
   parts.push(panel(PAD, y, inner, langH, "語言", C.muted));
@@ -252,7 +317,7 @@ function render({ profile, repos, tokens, avatar }) {
   y += actH + PAD;
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${y}" viewBox="0 0 ${WIDTH} ${y}" role="img" aria-label="${esc(USER)} stats">
-<style>text{font-family:${FONT};fill:${C.muted}}.n{font-size:17px;font-weight:600;fill:${C.fg}}.t{font-size:13px;font-weight:600;fill:${C.fg}}.v{font-size:21px;font-weight:600;fill:${C.fg};font-variant-numeric:tabular-nums}.m{font-size:12px;font-weight:600;fill:${C.fg}}.l{font-size:11px}.s{font-size:10.5px;fill:${C.dim}}.k{fill:${C.fg}}</style>
+<style>text{font-family:${FONT};fill:${C.muted}}.n{font-size:17px;font-weight:600;fill:${C.fg}}.t{font-size:13px;font-weight:600;fill:${C.fg}}.hero{font-size:34px;font-weight:700;letter-spacing:-0.5px}.v{font-size:16px;font-weight:600;fill:${C.fg};font-variant-numeric:tabular-nums}.m{font-size:12px;font-weight:600;fill:${C.fg}}.l{font-size:11px}.s{font-size:10.5px;fill:${C.dim}}.k{fill:${C.fg}}</style>
 <rect x="0.5" y="0.5" width="${WIDTH - 1}" height="${y - 1}" rx="14" fill="${C.bg}" stroke="${C.line}"/>
 ${parts.join("\n")}
 </svg>
@@ -260,7 +325,7 @@ ${parts.join("\n")}
 }
 
 const [profile, repos, tokens] = await Promise.all([gql(PROFILE_QUERY, { login: USER }), fetchRepos(), fetchTokens()]);
-const avatar = await fetchDataUri(profile.avatarUrl);
+const [years, avatar] = await Promise.all([fetchYears(profile.createdAt), fetchDataUri(profile.avatarUrl)]);
 await mkdir(dirname(OUT), { recursive: true });
-await writeFile(OUT, render({ profile, repos, tokens, avatar }));
+await writeFile(OUT, render({ profile, repos, tokens, years, avatar }));
 console.log(`wrote ${OUT}`);

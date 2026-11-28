@@ -10,7 +10,7 @@
 
 <div align="center">
 
-<img src="https://skillicons.dev/icons?i=java,kotlin,ts,js,php,vue,nextjs,rust,cpp,androidstudio,linux,git,postgres,redis,supabase,cloudflare,vercel&theme=dark&perline=9" alt="Tech stack" />
+<img src="https://skillicons.dev/icons?i=java,kotlin,ts,js,vue,nextjs,rust,androidstudio,linux,git,postgres,redis,supabase,cloudflare,vercel&theme=dark&perline=8" alt="Tech stack" />
 
 <img src="https://img.shields.io/badge/BGP-AS213876-1f6feb?style=flat-square" alt="BGP" />
 <img src="https://img.shields.io/badge/BIRD-routing-2ea043?style=flat-square" alt="BIRD" />
