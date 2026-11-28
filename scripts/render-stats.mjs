@@ -11,13 +11,14 @@ const PAD = 24;
 const ROW_GAP = 12;
 const GUTTER = 16;
 const INSET = 18;
-const AVATAR = 44;
+const AVATAR = 36;
+const HEADER_CARD_H = 60;
 const SHARE_H = 90;
-const LABEL_W = 70;
+const LABEL_W = 78;
 const CELL_GAP = 2.5;
 const LANG_LIMIT = 6;
-// Latin glyphs resolve to the platform UI face first; CJK falls through to the Traditional Chinese faces.
-const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI Variable Text','Segoe UI','Noto Sans',Helvetica,Arial,'PingFang TC','Hiragino Sans TC','Microsoft JhengHei UI','Microsoft JhengHei','Noto Sans CJK TC','Noto Sans TC',sans-serif";
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI Variable Text','Segoe UI','Noto Sans',Helvetica,Arial,sans-serif";
 const C = {
   bg: "#0d1117", panel: "#161b22", border: "#30363d", line: "#21262d",
   fg: "#e6edf3", muted: "#8b949e", dim: "#6e7681",
@@ -32,7 +33,7 @@ const MODEL_FAMILIES = [
   [/gpt|codex|^o\d/i, "GPT", "#10a37f", "openai"],
   [/gemini/i, "Gemini", "#8e75f7", "googlegemini"],
 ];
-const OTHER_MODEL = ["其他", "#6e7681", null];
+const OTHER_MODEL = ["Other", "#6e7681", null];
 // simple-icons slugs where they differ from the lowercased language name.
 const LANG_ICONS = {
   Java: "openjdk", HTML: "html5", SCSS: "sass", Vue: "vuedotjs", "C++": "cplusplus", Shell: "gnubash", Dockerfile: "docker",
@@ -54,7 +55,7 @@ const CHIPS = [
   { id: "claude", text: "Claude", icon: "claude", color: "#d97757", href: "https://claude.ai/" },
   { id: "deepseek", text: "DeepSeek", icon: "deepseek", color: "#4d6bfe", href: "https://www.deepseek.com/" },
 ];
-const CHIP_H = 24;
+const CHIP_H = 26;
 const CHIP_GAP = 8;
 const CHAR_W = 6.3;
 
@@ -216,7 +217,7 @@ function monthLabels(x, y, step, weeks) {
   weeks.forEach((week, wi) => {
     const m = utc(week[0].date).getUTCMonth();
     // Skip the partial first month and labels that would overflow the right edge.
-    if (m !== last && wi < weeks.length - 2) out.push(`<text x="${(x + wi * step).toFixed(1)}" y="${y}" class="s">${m + 1}月</text>`);
+    if (m !== last && wi < weeks.length - 2) out.push(`<text x="${(x + wi * step).toFixed(1)}" y="${y}" class="s">${MONTHS[m]}</text>`);
     last = m;
   });
   return out.join("\n");
@@ -231,17 +232,33 @@ ${body}
 </svg>
 `;
 
-const chipWidth = (c) => 20 + (c.text.length + (c.sub ? c.sub.length + 1 : 0)) * CHAR_W + (c.icon || c.image ? 18 : 0);
+const chipWidth = (c) => Math.ceil(22 + (c.text.length + (c.sub ? c.sub.length + 1 : 0)) * CHAR_W + (c.icon || c.image ? 18 : 0));
+
+// Draws a seamless slice of the unified full-width header bar (left cap, middle slice, or right cap).
+function headerSlice(kind, w, y0, cardH) {
+  const r = 10;
+  const y1 = y0 + cardH;
+  if (kind === "left") {
+    const d = `M${w} ${y0}H${PAD + r}A${r} ${r} 0 0 0 ${PAD} ${y0 + r}V${y1 - r}A${r} ${r} 0 0 0 ${PAD + r} ${y1}H${w}`;
+    return `<path d="${d}Z" fill="${C.panel}"/><path d="${d}" fill="none" stroke="${C.line}"/>`;
+  }
+  if (kind === "right") {
+    const rx = w - PAD;
+    const d = `M0 ${y0}H${rx - r}A${r} ${r} 0 0 1 ${rx} ${y0 + r}V${y1 - r}A${r} ${r} 0 0 1 ${rx - r} ${y1}H0`;
+    return `<path d="${d}Z" fill="${C.panel}"/><path d="${d}" fill="none" stroke="${C.line}"/>`;
+  }
+  return `<rect x="0" y="${y0}" width="${w}" height="${cardH}" fill="${C.panel}"/><path d="M0 ${y0}H${w}M0 ${y1}H${w}" fill="none" stroke="${C.line}"/>`;
+}
 
 function chipBody(c, x, cy, icons, images) {
   const path = c.icon && icons.get(c.icon);
-  const out = [`<rect x="${x.toFixed(1)}" y="${cy - CHIP_H / 2}" width="${chipWidth(c).toFixed(1)}" height="${CHIP_H}" rx="${CHIP_H / 2}" fill="${C.panel}" stroke="${C.border}"/>`];
-  let tx = x + 10;
-  if (path) out.push(`<svg x="${tx.toFixed(1)}" y="${cy - 6}" width="12" height="12" viewBox="0 0 24 24"><path d="${path}" fill="${c.color}"/></svg>`);
-  else if (c.image) out.push(`<image href="${images.get(c.image)}" x="${tx.toFixed(1)}" y="${cy - 6}" width="12" height="12"/>`);
+  const out = [`<rect x="${x}" y="${cy - CHIP_H / 2}" width="${chipWidth(c)}" height="${CHIP_H}" rx="${CHIP_H / 2}" fill="${C.bg}" stroke="${C.border}"/>`];
+  let tx = x + 11;
+  if (path) out.push(`<svg x="${tx}" y="${cy - 6}" width="12" height="12" viewBox="0 0 24 24"><path d="${path}" fill="${c.color}"/></svg>`);
+  else if (c.image) out.push(`<image href="${images.get(c.image)}" x="${tx}" y="${cy - 6}" width="12" height="12"/>`);
   if (c.icon || c.image) tx += 18;
   const sub = c.sub ? ` <tspan style="fill:${C.muted}">${esc(c.sub)}</tspan>` : "";
-  out.push(`<text x="${tx.toFixed(1)}" y="${cy + 4}" class="chip"${c.color && !path ? ` style="fill:${c.color}"` : ""}>${esc(c.text)}${sub}</text>`);
+  out.push(`<text x="${tx}" y="${cy + 4}" class="chip"${c.color && !path ? ` style="fill:${c.color}"` : ""}>${esc(c.text)}${sub}</text>`);
   return out.join("");
 }
 
@@ -256,22 +273,29 @@ function tiles({ profile, repos, tokens, avatar, icons, images, techIcons }) {
   const half = ROW_GAP / 2;
   const rows = [];
 
-  const headerH = AVATAR + 20 + ROW_GAP;
+  // Unified full-width header bar: profile on the left, recessed clickable chips on the right.
+  const headerH = HEADER_CARD_H + ROW_GAP;
   const cy = headerH / 2;
   const chipTiles = CHIPS.map((c, i) => {
-    const w = Math.ceil(CHIP_GAP + chipWidth(c) + (i === CHIPS.length - 1 ? PAD : 0));
-    return { id: `chip-${c.id}`, href: c.href, w, h: headerH, svg: svgDoc(w, headerH, chipBody(c, CHIP_GAP, cy, icons, images), c.text) };
+    const isLast = i === CHIPS.length - 1;
+    const w = CHIP_GAP + chipWidth(c) + (isLast ? INSET + PAD : 0);
+    const bg = headerSlice(isLast ? "right" : "mid", w, half, HEADER_CARD_H);
+    return { id: `chip-${c.id}`, href: c.href, w, h: headerH, svg: svgDoc(w, headerH, `${bg}\n${chipBody(c, CHIP_GAP, cy, icons, images)}`, c.text) };
   });
   const profileW = WIDTH - chipTiles.reduce((s, t) => s + t.w, 0);
-  const ay = cy - AVATAR / 2;
-  const ax = PAD + 12;
+  const avX = PAD + INSET;
+  const avY = cy - AVATAR / 2;
+  const avCx = avX + AVATAR / 2;
+  const displayName = /^[\x20-\x7E]+$/.test(profile.name ?? "") ? profile.name : USER;
+  const subLabel = displayName === USER ? `github.com/${USER}` : `@${USER}`;
   rows.push([{
     id: "profile", href: `https://github.com/${USER}`, w: profileW, h: headerH,
-    svg: svgDoc(profileW, headerH, `<rect x="${PAD}" y="${half}" width="${profileW - PAD - CHIP_GAP}" height="${headerH - ROW_GAP}" rx="10" fill="${C.panel}" stroke="${C.line}"/>
-<clipPath id="av"><circle cx="${ax + AVATAR / 2}" cy="${cy}" r="${AVATAR / 2 - 6}"/></clipPath>
-<image href="${avatar}" x="${ax + 6}" y="${ay + 6}" width="${AVATAR - 12}" height="${AVATAR - 12}" clip-path="url(#av)"/>
-<text x="${ax + AVATAR + 4}" y="${cy - 2}" class="n">${esc(profile.name ?? USER)}</text>
-<text x="${ax + AVATAR + 4}" y="${cy + 14}" class="l">@${esc(USER)}</text>`, USER),
+    svg: svgDoc(profileW, headerH, `${headerSlice("left", profileW, half, HEADER_CARD_H)}
+<clipPath id="av"><circle cx="${avCx}" cy="${cy}" r="${AVATAR / 2}"/></clipPath>
+<image href="${avatar}" x="${avX}" y="${avY}" width="${AVATAR}" height="${AVATAR}" clip-path="url(#av)"/>
+<circle cx="${avCx}" cy="${cy}" r="${AVATAR / 2}" fill="none" stroke="${C.border}"/>
+<text x="${avX + AVATAR + 12}" y="${cy - 2}" class="n">${esc(displayName)}</text>
+<text x="${avX + AVATAR + 12}" y="${cy + 14}" class="l">${esc(subLabel)}</text>`, USER),
   }, ...chipTiles]);
 
   const slot = inner / TECH.length;
@@ -298,10 +322,10 @@ function tiles({ profile, repos, tokens, avatar, icons, images, techIcons }) {
   const actH = 54 + mapH * 2 + 14 + 18;
   const y = half;
   const activity = [
-    panel(PAD, y, inner, actH, "活動 · 過去一年", C.muted),
-    `<text x="${WIDTH - PAD - INSET}" y="${y + 26}" class="s" text-anchor="end">每日自動更新 · ${new Date().toISOString().slice(0, 10)} UTC</text>`,
+    panel(PAD, y, inner, actH, "Activity · Past Year", C.muted),
+    `<text x="${WIDTH - PAD - INSET}" y="${y + 26}" class="s" text-anchor="end">Updated daily · ${new Date().toISOString().slice(0, 10)} UTC</text>`,
     monthLabels(gridX, y + 50, step, weeks),
-    heatmap(gridX, y + 58, step, "GitHub", `${compact(cc.contributionCalendar.totalContributions)} 次貢獻`, weeks, (d) => d.count, C.gh, (v) => `${v} contributions`),
+    heatmap(gridX, y + 58, step, "GitHub", `${compact(cc.contributionCalendar.totalContributions)} contribs`, weeks, (d) => d.count, C.gh, (v) => `${v} contributions`),
     heatmap(gridX, y + 58 + mapH + 14, step, "AI", `${compact(tokens.stats.totalTokens)} tokens`, weeks, (d) => daily.get(d.date)?.tokens ?? 0, C.ai, (v) => `${compact(v)} tokens`),
   ].join("\n");
   const activityH = Math.ceil(actH + ROW_GAP);
