@@ -42,6 +42,21 @@ const LANG_ICONS = {
   Java: "openjdk", HTML: "html5", SCSS: "sass", Vue: "vuedotjs", "C++": "cplusplus", Shell: "gnubash", Dockerfile: "docker",
 };
 const ICON_CDN = "https://cdn.jsdelivr.net/npm/simple-icons@latest/icons";
+const SKILL_ICONS = "https://skillicons.dev/icons?i=java,kotlin,ts,js,nextjs,linux,git,postgres,redis,supabase,cloudflare,vercel&theme=dark&perline=12";
+const OMP_ICON = "https://raw.githubusercontent.com/can1357/oh-my-pi/main/assets/icon.svg";
+// Header chips; `icon` is a simple-icons slug, `image` a fetched logo, `dot` a plain color mark.
+const CHIPS = [
+  { text: "langya.io", color: "#58a6ff" },
+  { text: "AS213876", sub: "BGP", color: "#58a6ff" },
+  { text: "BIRD", dot: "#2ea043" },
+  { text: "oh-my-pi", image: "omp" },
+  { text: "Claude", icon: "claude", color: "#d97757" },
+  { text: "DeepSeek", icon: "deepseek", color: "#4d6bfe" },
+];
+const CHIP_H = 24;
+const CHIP_GAP = 8;
+const CHAR_W = 6.3;
+const TECH_H = 54;
 
 const REPOS_QUERY = `query($login: String!, $after: String) {
   user(login: $login) {
@@ -254,7 +269,26 @@ function monthLabels(x, y, step, weeks) {
   return out.join("\n");
 }
 
-function render({ profile, repos, tokens, asn, avatar, icons }) {
+function chips(right, cy, icons, images) {
+  const widths = CHIPS.map((c) => 20 + (c.text.length + (c.sub ? c.sub.length + 1 : 0)) * CHAR_W + (c.icon || c.image || c.dot ? 18 : 0));
+  let x = right - widths.reduce((s, w) => s + w, 0) - CHIP_GAP * (CHIPS.length - 1);
+  const top = cy - CHIP_H / 2;
+  return CHIPS.map((c, i) => {
+    const out = [`<rect x="${x.toFixed(1)}" y="${top}" width="${widths[i].toFixed(1)}" height="${CHIP_H}" rx="${CHIP_H / 2}" fill="${C.panel}" stroke="${C.line}"/>`];
+    let tx = x + 10;
+    const path = c.icon && icons.get(c.icon);
+    if (path) out.push(`<svg x="${tx.toFixed(1)}" y="${cy - 6}" width="12" height="12" viewBox="0 0 24 24"><path d="${path}" fill="${c.color}"/></svg>`);
+    else if (c.image) out.push(`<image href="${images.get(c.image)}" x="${tx.toFixed(1)}" y="${cy - 6}" width="12" height="12"/>`);
+    else if (c.dot) out.push(`<circle cx="${(tx + 5).toFixed(1)}" cy="${cy}" r="4" fill="${c.dot}"/>`);
+    if (path || c.image || c.dot) tx += 18;
+    const sub = c.sub ? ` <tspan class="s">${esc(c.sub)}</tspan>` : "";
+    out.push(`<text x="${tx.toFixed(1)}" y="${cy + 4}" class="chip"${c.color && !path ? ` style="fill:${c.color}"` : ""}>${esc(c.text)}${sub}</text>`);
+    x += widths[i] + CHIP_GAP;
+    return out.join("");
+  }).join("\n");
+}
+
+function render({ profile, repos, tokens, asn, avatar, icons, images }) {
   const cc = profile.contributionsCollection;
   const weeks = cc.contributionCalendar.weeks.map((w) => w.contributionDays.map((d) => ({ date: d.date, count: d.contributionCount })));
   const withPath = (it) => ({ ...it, path: it.icon && icons.get(it.icon) });
@@ -271,9 +305,11 @@ function render({ profile, repos, tokens, asn, avatar, icons }) {
 <circle cx="${cx}" cy="${cy}" r="${AVATAR / 2}" fill="none" stroke="${C.border}"/>
 <text x="${PAD + AVATAR + 14}" y="${y + 20}" class="n">${esc(profile.name ?? USER)}</text>
 <text x="${PAD + AVATAR + 14}" y="${y + 38}" class="l">@${esc(USER)}</text>
-<text x="${WIDTH - PAD}" y="${y + 20}" class="s" text-anchor="end">每日自動更新</text>
-<text x="${WIDTH - PAD}" y="${y + 38}" class="s" text-anchor="end">${new Date().toISOString().slice(0, 10)} UTC</text>`);
+${chips(WIDTH - PAD, cy, icons, images)}`);
   y += AVATAR + 20;
+
+  parts.push(`<image href="${images.get("skills")}" x="${PAD}" y="${y}" width="${inner}" height="${TECH_H}"/>`);
+  y += TECH_H + 20;
 
   const halfW = (inner - GUTTER) / 2;
   const ax = PAD + halfW + GUTTER;
@@ -294,9 +330,11 @@ function render({ profile, repos, tokens, asn, avatar, icons }) {
   parts.push(heatmap(gridX, mapY, step, "GitHub", `${compact(cc.contributionCalendar.totalContributions)} 次貢獻`, weeks, (d) => d.count, C.gh, (v) => `${v} contributions`));
   parts.push(heatmap(gridX, mapY + mapH + 14, step, "AI", `${compact(tokens.stats.totalTokens)} tokens`, weeks, (d) => daily.get(d.date)?.tokens ?? 0, C.ai, (v) => `${compact(v)} tokens`));
   y += actH + PAD;
+  parts.push(`<text x="${WIDTH - PAD}" y="${y - 8}" class="s" text-anchor="end">每日自動更新 · ${new Date().toISOString().slice(0, 10)} UTC</text>`);
+  y += 6;
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${y}" viewBox="0 0 ${WIDTH} ${y}" role="img" aria-label="${esc(USER)} stats">
-<style>text{font-family:${FONT};fill:${C.muted};font-variant-numeric:tabular-nums;text-rendering:geometricPrecision}.n{font-size:17px;font-weight:600;fill:${C.fg};letter-spacing:.2px}.t{font-size:13px;font-weight:600;fill:${C.fg}}.v{font-size:18px;font-weight:600;fill:${C.fg};letter-spacing:-.2px}.m{font-size:12px;font-weight:600;fill:${C.fg}}.l{font-size:11px}.s{font-size:11px;fill:${C.muted}}.k{fill:${C.fg};font-weight:500}.mono{font-family:${MONO};font-size:10.5px}</style>
+<style>text{font-family:${FONT};fill:${C.muted};font-variant-numeric:tabular-nums;text-rendering:geometricPrecision}.chip{font-size:11.5px;font-weight:500;fill:${C.fg}}.n{font-size:17px;font-weight:600;fill:${C.fg};letter-spacing:.2px}.t{font-size:13px;font-weight:600;fill:${C.fg}}.v{font-size:18px;font-weight:600;fill:${C.fg};letter-spacing:-.2px}.m{font-size:12px;font-weight:600;fill:${C.fg}}.l{font-size:11px}.s{font-size:11px;fill:${C.muted}}.k{fill:${C.fg};font-weight:500}.mono{font-family:${MONO};font-size:10.5px}</style>
 <rect x="0.5" y="0.5" width="${WIDTH - 1}" height="${y - 1}" rx="14" fill="${C.bg}" stroke="${C.line}"/>
 ${parts.join("\n")}
 </svg>
@@ -304,8 +342,11 @@ ${parts.join("\n")}
 }
 
 const [profile, repos, tokens, asn] = await Promise.all([gql(PROFILE_QUERY, { login: USER }), fetchRepos(), fetchTokens(), fetchAsn()]);
-const iconSlugs = [...topLanguages(repos), ...modelShares(tokens.modelUsage)].map((it) => it.icon).filter(Boolean);
-const [avatar, icons] = await Promise.all([fetchDataUri(profile.avatarUrl), fetchIcons(iconSlugs)]);
+const iconSlugs = [...topLanguages(repos), ...modelShares(tokens.modelUsage), ...CHIPS].map((it) => it.icon).filter(Boolean);
+const [avatar, icons, omp, skills] = await Promise.all([
+  fetchDataUri(profile.avatarUrl), fetchIcons(iconSlugs), fetchDataUri(OMP_ICON), fetchDataUri(SKILL_ICONS),
+]);
+const images = new Map([["omp", omp], ["skills", skills]]);
 await mkdir(dirname(OUT), { recursive: true });
-await writeFile(OUT, render({ profile, repos, tokens, asn, avatar, icons }));
+await writeFile(OUT, render({ profile, repos, tokens, asn, avatar, icons, images }));
 console.log(`wrote ${OUT}`);
