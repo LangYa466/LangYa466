@@ -31,12 +31,10 @@ const C = {
   gh: ["#0c2d6b", "#1158c7", "#388bfd", "#79c0ff"],
   ai: ["#271052", "#553098", "#8957e5", "#d2a8ff"],
 };
-// First matching pattern names the family; order matters (opus before generic claude).
+// First matching pattern names the family.
 const MODEL_FAMILIES = [
   [/deepseek/i, "DeepSeek", "#4d6bfe", "deepseek"],
-  [/opus/i, "Opus", "#d97757", "claude"],
-  [/sonnet/i, "Sonnet", "#e8a87c", "claude"],
-  [/haiku|claude/i, "Claude", "#f0c9a8", "claude"],
+  [/claude|opus|sonnet|haiku/i, "Claude", "#d97757", "claude"],
   [/gpt|codex|^o\d/i, "GPT", "#10a37f", "openai"],
   [/gemini/i, "Gemini", "#8e75f7", "googlegemini"],
 ];
