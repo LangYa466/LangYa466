@@ -20,20 +20,7 @@
 
 <div align="center">
 
-<img height="195" src="https://github-readme-stats-five-pi-87.vercel.app/api?username=LangYa466&show_icons=true&count_private=true&include_all_commits=true&rank_icon=github&ring_color=58a6ff&bg_color=0d1117&title_color=58a6ff&icon_color=58a6ff&text_color=c9d1d9&hide_border=true&border_radius=10&locale=zh-tw" alt="GitHub stats" />
-<img height="195" src="https://github-readme-stats-five-pi-87.vercel.app/api/top-langs/?username=LangYa466&layout=compact&langs_count=8&bg_color=0d1117&title_color=58a6ff&icon_color=58a6ff&text_color=c9d1d9&hide_border=true&border_radius=10&locale=zh-tw" alt="Top languages" />
-
-<a href="https://git.io/streak-stats"><img width="779" src="https://streak-stats.demolab.com/?user=LangYa466&theme=dark&hide_border=true&background=0d1117&ring=58a6ff&fire=ff6b6b&currStreakLabel=58a6ff&sideLabels=58a6ff&dates=8b949e&stroke=30363d&card_width=779&border_radius=10&locale=zh_TW" alt="GitHub streak" /></a>
-
-<a href="https://tokens.ci/u/LangYa466"><img width="779" alt="Tokens Stats for @LangYa466" src="https://tokens.ci/api/embed/LangYa466/svg?graph=1&today=1&tokens=compact&cost=compact" /></a>
-
-</div>
-
-## 活動 · Activity
-
-<div align="center">
-
-<img width="100%" src="https://github-readme-activity-graph-five-wheat.vercel.app/graph?username=LangYa466&bg_color=0d1117&color=58a6ff&line=58a6ff&point=ffffff&area=true&hide_border=true" alt="Activity graph" />
+<a href="https://tokens.ci/u/LangYa466"><img width="100%" src="./assets/stats.svg" alt="GitHub and AI usage stats" /></a>
 
 </div>
 
