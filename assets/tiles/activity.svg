@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="800" height="267" viewBox="0 0 800 267" role="img" aria-label="activity">
-<style>text{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI Variable Text','Segoe UI','Noto Sans',Helvetica,Arial,sans-serif;fill:#8b949e;font-variant-numeric:tabular-nums;text-rendering:geometricPrecision}.chip{font-size:11.5px;font-weight:500;fill:#e6edf3}.n{font-size:17px;font-weight:600;fill:#e6edf3;letter-spacing:.2px}.t{font-size:13px;font-weight:600;fill:#e6edf3}.m{font-size:12px;font-weight:600;fill:#e6edf3}.l{font-size:11px}.s{font-size:11px;fill:#8b949e}.k{fill:#e6edf3;font-weight:500}</style>
+<style>text{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI Variable Text','Segoe UI','Noto Sans',Helvetica,Arial,sans-serif;fill:#8b949e;font-variant-numeric:tabular-nums;text-rendering:geometricPrecision}.chip{font-size:11px;font-weight:500;fill:#e6edf3}.t{font-size:13px;font-weight:600;fill:#e6edf3}.m{font-size:12px;font-weight:600;fill:#e6edf3}.l{font-size:11px}.s{font-size:11px;fill:#8b949e}.k{fill:#e6edf3;font-weight:500}</style>
 <rect x="24" y="6" width="752" height="254.52830188679246" rx="10" fill="#161b22" stroke="#21262d"/>
 <circle cx="46" cy="28" r="4" fill="#8b949e"/>
 <text x="56" y="32" class="t">Activity · Past Year</text>

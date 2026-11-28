@@ -1,5 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="106" height="72" viewBox="0 0 106 72" role="img" aria-label="AS213876">
-<style>text{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI Variable Text','Segoe UI','Noto Sans',Helvetica,Arial,sans-serif;fill:#8b949e;font-variant-numeric:tabular-nums;text-rendering:geometricPrecision}.chip{font-size:11.5px;font-weight:500;fill:#e6edf3}.n{font-size:17px;font-weight:600;fill:#e6edf3;letter-spacing:.2px}.t{font-size:13px;font-weight:600;fill:#e6edf3}.m{font-size:12px;font-weight:600;fill:#e6edf3}.l{font-size:11px}.s{font-size:11px;fill:#8b949e}.k{fill:#e6edf3;font-weight:500}</style>
-<rect x="0" y="6" width="106" height="60" fill="#161b22"/><path d="M0 6H106M0 66H106" fill="none" stroke="#21262d"/>
-<rect x="8" y="23" width="98" height="26" rx="13" fill="#0d1117" stroke="#30363d"/><text x="19" y="40" class="chip" style="fill:#58a6ff">AS213876 <tspan style="fill:#8b949e">BGP</tspan></text>
-</svg>
