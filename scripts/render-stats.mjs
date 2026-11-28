@@ -11,8 +11,6 @@ const PAD = 24;
 const ROW_GAP = 12;
 const GUTTER = 16;
 const INSET = 18;
-const AVATAR = 36;
-const HEADER_CARD_H = 60;
 const SHARE_H = 90;
 const LABEL_W = 78;
 const CELL_GAP = 2.5;
@@ -48,16 +46,6 @@ const TECH = [
 ];
 const TECH_ICON = 48;
 const OMP_ICON = "https://raw.githubusercontent.com/can1357/oh-my-pi/main/assets/icon.svg";
-// Header chips; `icon` is a simple-icons slug, `image` a fetched logo.
-const CHIPS = [
-  { id: "asn", text: "AS213876", sub: "BGP", color: "#58a6ff", href: "https://bgp.tools/as/213876" },
-  { id: "omp", text: "oh-my-pi", image: "omp", href: "https://github.com/can1357/oh-my-pi" },
-  { id: "claude", text: "Claude", icon: "claude", color: "#d97757", href: "https://claude.ai/" },
-  { id: "deepseek", text: "DeepSeek", icon: "deepseek", color: "#4d6bfe", href: "https://www.deepseek.com/" },
-];
-const CHIP_H = 26;
-const CHIP_GAP = 8;
-const CHAR_W = 6.3;
 
 const REPOS_QUERY = `query($login: String!, $after: String) {
   user(login: $login) {
@@ -69,7 +57,6 @@ const REPOS_QUERY = `query($login: String!, $after: String) {
 }`;
 const PROFILE_QUERY = `query($login: String!) {
   user(login: $login) {
-    name
     contributionsCollection {
       contributionCalendar { totalContributions weeks { contributionDays { date contributionCount } } }
     }
@@ -124,10 +111,10 @@ async function fetchIcons(slugs) {
   return new Map(entries);
 }
 
-// GitHub serves README images through camo, which blocks external URLs inside SVGs, so the avatar is inlined.
+// GitHub serves README images through camo, which blocks external URLs inside SVGs, so icons are inlined.
 async function fetchDataUri(url) {
   const res = await fetch(url);
-  if (!res.ok) throw new Error(`avatar fetch failed: ${res.status}`);
+  if (!res.ok) throw new Error(`asset fetch failed: ${res.status}`);
   const type = res.headers.get("content-type") ?? "image/png";
   return `data:${type};base64,${Buffer.from(await res.arrayBuffer()).toString("base64")}`;
 }
@@ -150,7 +137,7 @@ function topLanguages(repos) {
   return top.map((l) => ({ ...l, pct: (l.size / total) * 100 }));
 }
 
-function sharePanel(x, y, w, items) {
+function sharePanel(x, y, w, items, badge) {
   const out = [`<rect x="${x}" y="${y}" width="${w}" height="${SHARE_H}" rx="10" fill="${C.panel}" stroke="${C.line}"/>`];
   const barX = x + INSET;
   const barW = w - INSET * 2;
@@ -168,7 +155,8 @@ function sharePanel(x, y, w, items) {
   });
   const cols = 3;
   const colW = barW / cols;
-  items.slice(0, cols * 2).forEach((it, i) => {
+  const maxItems = badge ? cols * 2 - 1 : cols * 2;
+  items.slice(0, maxItems).forEach((it, i) => {
     const lx = barX + (i % cols) * colW;
     const ly = barY + 30 + Math.floor(i / cols) * 20;
     const mark = it.path
@@ -176,6 +164,20 @@ function sharePanel(x, y, w, items) {
       : `<circle cx="${lx + 4}" cy="${ly - 4}" r="4" fill="${it.color}"/>`;
     out.push(`${mark}<text x="${lx + 16}" y="${ly}" class="s"><tspan class="k">${esc(it.name)}</tspan>  ${it.pct.toFixed(1)}%</text>`);
   });
+  if (badge) {
+    // Sit the harness badge in the bottom-right slot directly beside "Other".
+    const slot = Math.min(items.length, cols * 2 - 1);
+    const lx = barX + (slot % cols) * colW;
+    const ly = barY + 30 + Math.floor(slot / cols) * 20;
+    const pillH = 20;
+    const pillW = 78;
+    const cy = ly - 4;
+    out.push(
+      `<rect x="${(lx - 2).toFixed(1)}" y="${(cy - pillH / 2).toFixed(1)}" width="${pillW}" height="${pillH}" rx="${pillH / 2}" fill="${C.bg}" stroke="${C.border}"/>` +
+      `<image href="${badge.image}" x="${(lx + 6).toFixed(1)}" y="${(cy - 5.5).toFixed(1)}" width="11" height="11"/>` +
+      `<text x="${(lx + 22).toFixed(1)}" y="${ly}" class="chip">${esc(badge.text)}</text>`
+    );
+  }
   return out.join("\n");
 }
 
@@ -224,7 +226,7 @@ function monthLabels(x, y, step, weeks) {
 }
 
 // Shared by every tile so text renders identically across files.
-const STYLE = `<style>text{font-family:${FONT};fill:${C.muted};font-variant-numeric:tabular-nums;text-rendering:geometricPrecision}.chip{font-size:11.5px;font-weight:500;fill:${C.fg}}.n{font-size:17px;font-weight:600;fill:${C.fg};letter-spacing:.2px}.t{font-size:13px;font-weight:600;fill:${C.fg}}.m{font-size:12px;font-weight:600;fill:${C.fg}}.l{font-size:11px}.s{font-size:11px;fill:${C.muted}}.k{fill:${C.fg};font-weight:500}</style>`;
+const STYLE = `<style>text{font-family:${FONT};fill:${C.muted};font-variant-numeric:tabular-nums;text-rendering:geometricPrecision}.chip{font-size:11px;font-weight:500;fill:${C.fg}}.t{font-size:13px;font-weight:600;fill:${C.fg}}.m{font-size:12px;font-weight:600;fill:${C.fg}}.l{font-size:11px}.s{font-size:11px;fill:${C.muted}}.k{fill:${C.fg};font-weight:500}</style>`;
 
 const svgDoc = (w, h, body, label) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(label)}">
 ${STYLE}
@@ -232,39 +234,9 @@ ${body}
 </svg>
 `;
 
-const chipWidth = (c) => Math.ceil(22 + (c.text.length + (c.sub ? c.sub.length + 1 : 0)) * CHAR_W + (c.icon || c.image ? 18 : 0));
-
-// Draws a seamless slice of the unified full-width header bar (left cap, middle slice, or right cap).
-function headerSlice(kind, w, y0, cardH) {
-  const r = 10;
-  const y1 = y0 + cardH;
-  if (kind === "left") {
-    const d = `M${w} ${y0}H${PAD + r}A${r} ${r} 0 0 0 ${PAD} ${y0 + r}V${y1 - r}A${r} ${r} 0 0 0 ${PAD + r} ${y1}H${w}`;
-    return `<path d="${d}Z" fill="${C.panel}"/><path d="${d}" fill="none" stroke="${C.line}"/>`;
-  }
-  if (kind === "right") {
-    const rx = w - PAD;
-    const d = `M0 ${y0}H${rx - r}A${r} ${r} 0 0 1 ${rx} ${y0 + r}V${y1 - r}A${r} ${r} 0 0 1 ${rx - r} ${y1}H0`;
-    return `<path d="${d}Z" fill="${C.panel}"/><path d="${d}" fill="none" stroke="${C.line}"/>`;
-  }
-  return `<rect x="0" y="${y0}" width="${w}" height="${cardH}" fill="${C.panel}"/><path d="M0 ${y0}H${w}M0 ${y1}H${w}" fill="none" stroke="${C.line}"/>`;
-}
-
-function chipBody(c, x, cy, icons, images) {
-  const path = c.icon && icons.get(c.icon);
-  const out = [`<rect x="${x}" y="${cy - CHIP_H / 2}" width="${chipWidth(c)}" height="${CHIP_H}" rx="${CHIP_H / 2}" fill="${C.bg}" stroke="${C.border}"/>`];
-  let tx = x + 11;
-  if (path) out.push(`<svg x="${tx}" y="${cy - 6}" width="12" height="12" viewBox="0 0 24 24"><path d="${path}" fill="${c.color}"/></svg>`);
-  else if (c.image) out.push(`<image href="${images.get(c.image)}" x="${tx}" y="${cy - 6}" width="12" height="12"/>`);
-  if (c.icon || c.image) tx += 18;
-  const sub = c.sub ? ` <tspan style="fill:${C.muted}">${esc(c.sub)}</tspan>` : "";
-  out.push(`<text x="${tx}" y="${cy + 4}" class="chip"${c.color && !path ? ` style="fill:${c.color}"` : ""}>${esc(c.text)}${sub}</text>`);
-  return out.join("");
-}
-
 // GitHub shows README SVGs as <img>, so links inside an SVG never work; each clickable element is its own tile instead.
 // Returns rows of { id, href, w, h, svg } whose widths sum to WIDTH, laid out edge to edge by the README.
-function tiles({ profile, repos, tokens, avatar, icons, images, techIcons }) {
+function tiles({ profile, repos, tokens, icons, omp, techIcons }) {
   const cc = profile.contributionsCollection;
   const weeks = cc.contributionCalendar.weeks.map((w) => w.contributionDays.map((d) => ({ date: d.date, count: d.contributionCount })));
   const withPath = (it) => ({ ...it, path: it.icon && icons.get(it.icon) });
@@ -272,31 +244,6 @@ function tiles({ profile, repos, tokens, avatar, icons, images, techIcons }) {
   const inner = WIDTH - PAD * 2;
   const half = ROW_GAP / 2;
   const rows = [];
-
-  // Unified full-width header bar: profile on the left, recessed clickable chips on the right.
-  const headerH = HEADER_CARD_H + ROW_GAP;
-  const cy = headerH / 2;
-  const chipTiles = CHIPS.map((c, i) => {
-    const isLast = i === CHIPS.length - 1;
-    const w = CHIP_GAP + chipWidth(c) + (isLast ? INSET + PAD : 0);
-    const bg = headerSlice(isLast ? "right" : "mid", w, half, HEADER_CARD_H);
-    return { id: `chip-${c.id}`, href: c.href, w, h: headerH, svg: svgDoc(w, headerH, `${bg}\n${chipBody(c, CHIP_GAP, cy, icons, images)}`, c.text) };
-  });
-  const profileW = WIDTH - chipTiles.reduce((s, t) => s + t.w, 0);
-  const avX = PAD + INSET;
-  const avY = cy - AVATAR / 2;
-  const avCx = avX + AVATAR / 2;
-  const displayName = /^[\x20-\x7E]+$/.test(profile.name ?? "") ? profile.name : USER;
-  const subLabel = displayName === USER ? `github.com/${USER}` : `@${USER}`;
-  rows.push([{
-    id: "profile", href: `https://github.com/${USER}`, w: profileW, h: headerH,
-    svg: svgDoc(profileW, headerH, `${headerSlice("left", profileW, half, HEADER_CARD_H)}
-<clipPath id="av"><circle cx="${avCx}" cy="${cy}" r="${AVATAR / 2}"/></clipPath>
-<image href="${avatar}" x="${avX}" y="${avY}" width="${AVATAR}" height="${AVATAR}" clip-path="url(#av)"/>
-<circle cx="${avCx}" cy="${cy}" r="${AVATAR / 2}" fill="none" stroke="${C.border}"/>
-<text x="${avX + AVATAR + 12}" y="${cy - 2}" class="n">${esc(displayName)}</text>
-<text x="${avX + AVATAR + 12}" y="${cy + 14}" class="l">${esc(subLabel)}</text>`, USER),
-  }, ...chipTiles]);
 
   const slot = inner / TECH.length;
   const techH = TECH_ICON + ROW_GAP;
@@ -313,7 +260,7 @@ function tiles({ profile, repos, tokens, avatar, icons, images, techIcons }) {
     { id: "languages", href: `https://github.com/${USER}?tab=repositories`, w: WIDTH / 2, h: shareH,
       svg: svgDoc(WIDTH / 2, shareH, sharePanel(PAD, half, halfW, topLanguages(repos).map(withPath)), "languages") },
     { id: "models", href: `https://tokens.ci/u/${USER}`, w: WIDTH / 2, h: shareH,
-      svg: svgDoc(WIDTH / 2, shareH, sharePanel(GUTTER / 2, half, halfW, modelShares(tokens.modelUsage).map(withPath)), "models") },
+      svg: svgDoc(WIDTH / 2, shareH, sharePanel(GUTTER / 2, half, halfW, modelShares(tokens.modelUsage).map(withPath), { text: "oh-my-pi", image: omp }), "models") },
   ]);
 
   const gridX = PAD + INSET + LABEL_W;
@@ -347,13 +294,12 @@ ${rows.map(row).join("<br>\n")}
 const reposP = fetchRepos();
 const tokensP = fetchTokens();
 const iconsP = Promise.all([reposP, tokensP]).then(([repos, tokens]) =>
-  fetchIcons([...topLanguages(repos), ...modelShares(tokens.modelUsage), ...CHIPS].map((it) => it.icon).filter(Boolean)));
+  fetchIcons([...topLanguages(repos), ...modelShares(tokens.modelUsage)].map((it) => it.icon).filter(Boolean)));
 const techP = Promise.all(TECH.map(async ([id]) => [id, await fetchDataUri(`${SKILL_ICONS}${id}&theme=dark`)])).then((e) => new Map(e));
-const [profile, repos, tokens, avatar, icons, omp, techIcons] = await Promise.all([
-  gql(PROFILE_QUERY, { login: USER }), reposP, tokensP,
-  fetchDataUri(`https://github.com/${USER}.png?size=96`), iconsP, fetchDataUri(OMP_ICON), techP,
+const [profile, repos, tokens, icons, omp, techIcons] = await Promise.all([
+  gql(PROFILE_QUERY, { login: USER }), reposP, tokensP, iconsP, fetchDataUri(OMP_ICON), techP,
 ]);
-const rows = tiles({ profile, repos, tokens, avatar, icons, images: new Map([["omp", omp]]), techIcons });
+const rows = tiles({ profile, repos, tokens, icons, omp, techIcons });
 await rm(TILE_DIR, { recursive: true, force: true });
 await mkdir(TILE_DIR, { recursive: true });
 await Promise.all([
