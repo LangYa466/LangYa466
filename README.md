@@ -8,16 +8,6 @@
 
 </div>
 
-## 關於我 · About Me
-
-```kotlin
-object LangYa {
-    val roles = listOf("Student", "AS213876 NOC")
-    val languages = listOf("Java", "Kotlin", "TypeScript", "PHP")
-    val site = "https://langya.io"
-}
-```
-
 ## 技術棧 · Tech Stack
 
 <div align="center">
