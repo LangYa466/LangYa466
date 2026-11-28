@@ -22,7 +22,7 @@ object LangYa {
 
 <div align="center">
 
-<img src="https://skillicons.dev/icons?i=java,kotlin,ts,js,php,vue,nextjs,rust,cpp,androidstudio,linux,fedora,cloudflare,vercel&theme=dark&perline=7" alt="Tech stack" />
+<img src="https://skillicons.dev/icons?i=java,kotlin,ts,js,php,vue,nextjs,rust,cpp,androidstudio,linux,git,cloudflare,vercel&theme=dark&perline=7" alt="Tech stack" />
 
 </div>
 
@@ -30,12 +30,12 @@ object LangYa {
 
 <div align="center">
 
-<img height="170" src="https://github-readme-stats-five-pi-87.vercel.app/api?username=LangYa466&show_icons=true&theme=dark&locale=zh-tw&hide_border=true&bg_color=0d1117&title_color=58a6ff&icon_color=58a6ff&count_private=true" alt="GitHub stats" />
-<img height="170" src="https://github-readme-stats-five-pi-87.vercel.app/api/top-langs/?username=LangYa466&layout=compact&theme=dark&locale=zh-tw&hide_border=true&bg_color=0d1117&title_color=58a6ff" alt="Top languages" />
+<img height="195" src="https://github-readme-stats-five-pi-87.vercel.app/api?username=LangYa466&show_icons=true&count_private=true&include_all_commits=true&rank_icon=github&ring_color=58a6ff&bg_color=0d1117&title_color=58a6ff&icon_color=58a6ff&text_color=c9d1d9&hide_border=true&border_radius=10&locale=zh-tw" alt="GitHub stats" />
+<img height="195" src="https://github-readme-stats-five-pi-87.vercel.app/api/top-langs/?username=LangYa466&layout=compact&langs_count=8&bg_color=0d1117&title_color=58a6ff&icon_color=58a6ff&text_color=c9d1d9&hide_border=true&border_radius=10&locale=zh-tw" alt="Top languages" />
 
-<a href="https://git.io/streak-stats"><img src="https://streak-stats.demolab.com/?user=LangYa466&theme=dark&hide_border=true&background=0d1117&ring=58a6ff&fire=ff6b6b&currStreakLabel=58a6ff&sideLabels=58a6ff" alt="GitHub streak" /></a>
+<a href="https://git.io/streak-stats"><img width="779" src="https://streak-stats.demolab.com/?user=LangYa466&theme=dark&hide_border=true&background=0d1117&ring=58a6ff&fire=ff6b6b&currStreakLabel=58a6ff&sideLabels=58a6ff&dates=8b949e&stroke=30363d&card_width=779&border_radius=10&locale=zh_TW" alt="GitHub streak" /></a>
 
-<a href="https://tokens.ci/u/LangYa466"><img alt="Tokens Stats for @LangYa466" src="https://tokens.ci/api/embed/LangYa466/svg?graph=1&today=1&tokens=compact&cost=compact" /></a>
+<a href="https://tokens.ci/u/LangYa466"><img width="779" alt="Tokens Stats for @LangYa466" src="https://tokens.ci/api/embed/LangYa466/svg?graph=1&today=1&tokens=compact&cost=compact" /></a>
 
 </div>
 
