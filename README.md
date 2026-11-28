@@ -45,6 +45,12 @@
 
 </div>
 
+<div align="center">
+
+<a href="https://tokens.ci/u/LangYa466"><img alt="Tokens Stats for @LangYa466" src="https://tokens.ci/api/embed/LangYa466/svg?graph=1&today=1&tokens=compact&cost=compact" /></a>
+
+</div>
+
 ---
 
 ## 活動圖表 · Activity Graph
