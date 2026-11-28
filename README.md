@@ -6,11 +6,17 @@
 
 </div>
 
-## 技術棧 · Tech Stack
+## 常用的
 
 <div align="center">
 
-<img src="https://skillicons.dev/icons?i=java,kotlin,ts,js,php,vue,nextjs,rust,cpp,androidstudio,linux,git,cloudflare,vercel&theme=dark&perline=7" alt="Tech stack" />
+<img src="https://skillicons.dev/icons?i=java,kotlin,ts,js,php,vue,nextjs,rust,cpp,androidstudio,linux,git,postgres,redis,supabase,cloudflare,vercel&theme=dark&perline=9" alt="Tech stack" />
+
+<img src="https://img.shields.io/badge/BGP-AS213876-1f6feb?style=flat-square" alt="BGP" />
+<img src="https://img.shields.io/badge/BIRD-routing-2ea043?style=flat-square" alt="BIRD" />
+<img src="https://img.shields.io/badge/oh--my--pi-agent-8957e5?style=flat-square" alt="oh-my-pi" />
+<img src="https://img.shields.io/badge/Claude-D97757?style=flat-square&logo=claude&logoColor=white" alt="Claude" />
+<img src="https://img.shields.io/badge/DeepSeek-4D6BFE?style=flat-square&logo=deepseek&logoColor=white" alt="DeepSeek" />
 
 </div>
 
