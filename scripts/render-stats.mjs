@@ -33,14 +33,19 @@ const C = {
 };
 // First matching pattern names the family; order matters (opus before generic claude).
 const MODEL_FAMILIES = [
-  [/deepseek/i, "DeepSeek", "#4d6bfe"],
-  [/opus/i, "Opus", "#d97757"],
-  [/sonnet/i, "Sonnet", "#e8a87c"],
-  [/haiku|claude/i, "Claude", "#f0c9a8"],
-  [/gpt|codex|^o\d/i, "GPT", "#10a37f"],
-  [/gemini/i, "Gemini", "#8e75f7"],
+  [/deepseek/i, "DeepSeek", "#4d6bfe", "deepseek"],
+  [/opus/i, "Opus", "#d97757", "claude"],
+  [/sonnet/i, "Sonnet", "#e8a87c", "claude"],
+  [/haiku|claude/i, "Claude", "#f0c9a8", "claude"],
+  [/gpt|codex|^o\d/i, "GPT", "#10a37f", "openai"],
+  [/gemini/i, "Gemini", "#8e75f7", "googlegemini"],
 ];
-const OTHER_MODEL = ["其他", "#6e7681"];
+const OTHER_MODEL = ["其他", "#6e7681", null];
+// simple-icons slugs where they differ from the lowercased language name.
+const LANG_ICONS = {
+  Java: "openjdk", HTML: "html5", SCSS: "sass", Vue: "vuedotjs", "C++": "cplusplus", Shell: "gnubash", Dockerfile: "docker",
+};
+const ICON_CDN = "https://cdn.jsdelivr.net/npm/simple-icons@latest/icons";
 
 const REPOS_QUERY = `query($login: String!, $after: String) {
   user(login: $login) {
@@ -141,12 +146,21 @@ async function fetchAsn() {
 function modelShares(modelUsage) {
   const sums = new Map();
   for (const m of modelUsage) {
-    const [, name, color] = MODEL_FAMILIES.find(([re]) => re.test(m.model)) ?? [null, ...OTHER_MODEL];
-    const prev = sums.get(name) ?? { name, color, size: 0 };
+    const [, name, color, icon] = MODEL_FAMILIES.find(([re]) => re.test(m.model)) ?? [null, ...OTHER_MODEL];
+    const prev = sums.get(name) ?? { name, color, icon, size: 0 };
     sums.set(name, { ...prev, size: prev.size + m.tokens });
   }
   const total = [...sums.values()].reduce((s, f) => s + f.size, 0);
   return [...sums.values()].sort((a, b) => b.size - a.size).map((f) => ({ ...f, pct: (f.size / total) * 100 }));
+}
+
+// Maps simple-icons slugs to their 24x24 path; a missing icon renders as a dot instead.
+async function fetchIcons(slugs) {
+  const entries = await Promise.all([...new Set(slugs)].map(async (slug) => {
+    const res = await fetch(`${ICON_CDN}/${slug}.svg`);
+    return [slug, res.ok ? (await res.text()).match(/<path d="([^"]+)"/)?.[1] : undefined];
+  }));
+  return new Map(entries);
 }
 
 // GitHub serves README images through camo, which blocks external URLs inside SVGs, so the avatar is inlined.
@@ -181,7 +195,8 @@ function topLanguages(repos) {
   for (const repo of repos) {
     for (const { size, node } of repo.languages.edges) {
       const prev = sizes.get(node.name);
-      sizes.set(node.name, { name: node.name, color: node.color ?? C.muted, size: (prev?.size ?? 0) + size });
+      const icon = LANG_ICONS[node.name] ?? node.name.toLowerCase().replace(/[^a-z0-9]/g, "");
+      sizes.set(node.name, { name: node.name, color: node.color ?? C.muted, icon, size: (prev?.size ?? 0) + size });
     }
   }
   const top = [...sizes.values()].sort((a, b) => b.size - a.size).slice(0, LANG_LIMIT);
@@ -210,7 +225,10 @@ function sharePanel(x, y, w, title, color, items) {
   items.slice(0, cols * 2).forEach((it, i) => {
     const lx = barX + (i % cols) * colW;
     const ly = barY + 30 + Math.floor(i / cols) * 20;
-    out.push(`<circle cx="${lx + 4}" cy="${ly - 4}" r="4" fill="${it.color}"/><text x="${lx + 13}" y="${ly}" class="s"><tspan class="k">${esc(it.name)}</tspan>  ${it.pct.toFixed(1)}%</text>`);
+    const mark = it.path
+      ? `<svg x="${lx - 1}" y="${ly - 10}" width="12" height="12" viewBox="0 0 24 24"><path d="${it.path}" fill="${it.color}"/></svg>`
+      : `<circle cx="${lx + 4}" cy="${ly - 4}" r="4" fill="${it.color}"/>`;
+    out.push(`${mark}<text x="${lx + 16}" y="${ly}" class="s"><tspan class="k">${esc(it.name)}</tspan>  ${it.pct.toFixed(1)}%</text>`);
   });
   return out.join("\n");
 }
@@ -314,7 +332,7 @@ function monthLabels(x, y, step, weeks) {
   return out.join("\n");
 }
 
-function render({ profile, repos, tokens, years, asn, avatar }) {
+function render({ profile, repos, tokens, years, asn, avatar, icons }) {
   const cc = profile.contributionsCollection;
   const weeks = cc.contributionCalendar.weeks.map((w) => w.contributionDays.map((d) => ({ date: d.date, count: d.contributionCount })));
   const today = new Date().toISOString().slice(0, 10);
@@ -324,7 +342,8 @@ function render({ profile, repos, tokens, years, asn, avatar }) {
   const totalContrib = years.reduce((s, y) => s + y.total, 0);
   const totalCommits = years.reduce((s, y) => s + y.commits, 0);
   const stars = repos.reduce((sum, r) => sum + r.stargazerCount, 0);
-  const langs = topLanguages(repos);
+  const withPath = (it) => ({ ...it, path: it.icon && icons.get(it.icon) });
+  const langs = topLanguages(repos).map(withPath);
   const daily = new Map(tokens.contributions.map((c) => [c.date, c.totals]));
   const recentFrom = new Date(Date.now() - RECENT_DAYS * DAY_MS).toISOString().slice(0, 10);
   const recent = tokens.contributions
@@ -384,7 +403,7 @@ function render({ profile, repos, tokens, years, asn, avatar }) {
   y += PANEL_H + GUTTER;
 
   parts.push(sharePanel(PAD, y, halfW, "語言", C.gh[3], langs));
-  parts.push(sharePanel(ax, y, halfW, "AI 模型 · tokens 占比", C.ai[3], modelShares(tokens.modelUsage)));
+  parts.push(sharePanel(ax, y, halfW, "AI 模型 · tokens 占比", C.ai[3], modelShares(tokens.modelUsage).map(withPath)));
   y += SHARE_H + GUTTER;
 
   parts.push(asnPanel(PAD, y, inner, asn));
@@ -410,7 +429,8 @@ ${parts.join("\n")}
 }
 
 const [profile, repos, tokens, asn] = await Promise.all([gql(PROFILE_QUERY, { login: USER }), fetchRepos(), fetchTokens(), fetchAsn()]);
-const [years, avatar] = await Promise.all([fetchYears(profile.createdAt), fetchDataUri(profile.avatarUrl)]);
+const iconSlugs = [...topLanguages(repos), ...modelShares(tokens.modelUsage)].map((it) => it.icon).filter(Boolean);
+const [years, avatar, icons] = await Promise.all([fetchYears(profile.createdAt), fetchDataUri(profile.avatarUrl), fetchIcons(iconSlugs)]);
 await mkdir(dirname(OUT), { recursive: true });
-await writeFile(OUT, render({ profile, repos, tokens, years, asn, avatar }));
+await writeFile(OUT, render({ profile, repos, tokens, years, asn, avatar, icons }));
 console.log(`wrote ${OUT}`);
