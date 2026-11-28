@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="252" viewBox="0 0 840 252" role="img" aria-label="AS213876">
+<style>text{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI Variable Text','Segoe UI','Noto Sans',Helvetica,Arial,'PingFang TC','Hiragino Sans TC','Microsoft JhengHei UI','Microsoft JhengHei','Noto Sans CJK TC','Noto Sans TC',sans-serif;fill:#59636e;font-variant-numeric:tabular-nums;text-rendering:geometricPrecision}.hero{font-size:19px;font-weight:700;fill:#1f2328;letter-spacing:.2px}.handle{font-family:ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'Liberation Mono',monospace;font-size:11.5px;fill:#59636e}.chip{font-size:11.5px;font-weight:500;fill:#1f2328}.chip-sub{font-size:10.5px;font-weight:500;fill:#8c959f}.tech{font-size:9.5px;font-weight:500;fill:#59636e}.title{font-size:12.5px;font-weight:600;fill:#1f2328}.sub{font-size:11px;fill:#8c959f}.k{font-size:11.5px;font-weight:500;fill:#1f2328}.pct{font-size:11px;fill:#59636e}.hub{font-family:ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'Liberation Mono',monospace;font-size:18px;font-weight:700;fill:#1f2328;letter-spacing:.3px}.hub-tag{font-size:8.5px;font-weight:600;fill:#0969da;letter-spacing:1.1px}.col-h{font-size:10px;font-weight:500;fill:#8c959f;letter-spacing:.4px}.mono{font-family:ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'Liberation Mono',monospace;font-size:10.5px;fill:#59636e}.mono-k{font-family:ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'Liberation Mono',monospace;font-size:11px;fill:#1f2328}.badge{font-family:ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'Liberation Mono',monospace;font-size:9px;fill:#8c959f}.track{font-size:12px;font-weight:600;fill:#1f2328}.stat{font-size:11px;fill:#59636e}.month{font-size:10.5px;fill:#8c959f}</style>
+<rect x="2" y="3" width="836" height="246" rx="12" fill="#f6f8fa" stroke="#d0d7de"/>
+<text x="20" y="27" class="title">網路拓撲<tspan dx="6" class="sub">·  BGP</tspan></text>
+<text x="820" y="27" class="sub" text-anchor="end">RIPEstat · 即時路由</text>
+<text x="22" y="51" class="col-h">上游網路</text>
+<text x="586" y="51" class="col-h">廣播前綴</text>
+<path d="M256 76.0C288.0 76.0 288.0 120.0 320 120.0" stroke="#218bff" stroke-opacity=".42" stroke-width="1.35" fill="none"/>
+<path d="M256 112.0C288.0 112.0 288.0 134.0 320 134.0" stroke="#218bff" stroke-opacity=".42" stroke-width="1.35" fill="none"/>
+<path d="M256 148.0C288.0 148.0 288.0 148.0 320 148.0" stroke="#218bff" stroke-opacity=".42" stroke-width="1.35" fill="none"/>
+<path d="M256 184.0C288.0 184.0 288.0 162.0 320 162.0" stroke="#218bff" stroke-opacity=".42" stroke-width="1.35" fill="none"/>
+<path d="M256 220.0C288.0 220.0 288.0 176.0 320 176.0" stroke="#218bff" stroke-opacity=".42" stroke-width="1.35" fill="none"/>
+<path d="M520 120.0C552.0 120.0 552.0 76.0 584 76.0" stroke="#218bff" stroke-opacity=".42" stroke-width="1.35" fill="none"/>
+<path d="M520 134.0C552.0 134.0 552.0 112.0 584 112.0" stroke="#218bff" stroke-opacity=".42" stroke-width="1.35" fill="none"/>
+<path d="M520 148.0C552.0 148.0 552.0 148.0 584 148.0" stroke="#218bff" stroke-opacity=".42" stroke-width="1.35" fill="none"/>
+<path d="M520 162.0C552.0 162.0 552.0 184.0 584 184.0" stroke="#218bff" stroke-opacity=".42" stroke-width="1.35" fill="none"/>
+<path d="M520 176.0C552.0 176.0 552.0 220.0 584 220.0" stroke="#218bff" stroke-opacity=".42" stroke-width="1.35" fill="none"/>
+<rect x="20" y="61" width="236" height="30" rx="8" fill="#ffffff" stroke="#e1e6ec"/>
+<circle cx="34" cy="76" r="5" fill="#0969da" fill-opacity=".16"/><circle cx="34" cy="76" r="2.5" fill="#0969da"/>
+<text x="46" y="80" class="k">QFLink</text>
+<text x="244" y="80" class="mono" text-anchor="end">AS199310</text>
+<rect x="20" y="97" width="236" height="30" rx="8" fill="#ffffff" stroke="#e1e6ec"/>
+<circle cx="34" cy="112" r="5" fill="#9333ea" fill-opacity=".16"/><circle cx="34" cy="112" r="2.5" fill="#9333ea"/>
+<text x="46" y="116" class="k">MoeDove</text>
+<text x="244" y="116" class="mono" text-anchor="end">AS44324</text>
+<rect x="20" y="133" width="236" height="30" rx="8" fill="#ffffff" stroke="#e1e6ec"/>
+<circle cx="34" cy="148" r="5" fill="#0284c7" fill-opacity=".16"/><circle cx="34" cy="148" r="2.5" fill="#0284c7"/>
+<text x="46" y="152" class="k">Hytron</text>
+<text x="244" y="152" class="mono" text-anchor="end">AS17433</text>
+<rect x="20" y="169" width="236" height="30" rx="8" fill="#ffffff" stroke="#e1e6ec"/>
+<circle cx="34" cy="184" r="5" fill="#0891b2" fill-opacity=".16"/><circle cx="34" cy="184" r="2.5" fill="#0891b2"/>
+<text x="46" y="188" class="k">Global Secure Layer</text>
+<text x="244" y="188" class="mono" text-anchor="end">AS137409</text>
+<rect x="20" y="205" width="236" height="30" rx="8" fill="#ffffff" stroke="#e1e6ec"/>
+<circle cx="34" cy="220" r="5" fill="#ea580c" fill-opacity=".16"/><circle cx="34" cy="220" r="2.5" fill="#ea580c"/>
+<text x="46" y="224" class="k">Cathrix Network</text>
+<text x="244" y="224" class="mono" text-anchor="end">AS62748</text>
+<rect x="584" y="61" width="236" height="30" rx="8" fill="#ffffff" stroke="#e1e6ec"/>
+<text x="596" y="80" class="mono-k">2a0f:1cc5:2000::/40</text>
+<rect x="780" y="68" width="30" height="16" rx="4" fill="#f6f8fa" stroke="#e1e6ec"/>
+<text x="795" y="79" class="badge" text-anchor="middle">IPv6</text>
+<rect x="584" y="97" width="236" height="30" rx="8" fill="#ffffff" stroke="#e1e6ec"/>
+<text x="596" y="116" class="mono-k">2a0f:1cc5:2000::/44</text>
+<rect x="780" y="104" width="30" height="16" rx="4" fill="#f6f8fa" stroke="#e1e6ec"/>
+<text x="795" y="115" class="badge" text-anchor="middle">IPv6</text>
+<rect x="584" y="133" width="236" height="30" rx="8" fill="#ffffff" stroke="#e1e6ec"/>
+<text x="596" y="152" class="mono-k">2a0f:1cc5:2010::/44</text>
+<rect x="780" y="140" width="30" height="16" rx="4" fill="#f6f8fa" stroke="#e1e6ec"/>
+<text x="795" y="151" class="badge" text-anchor="middle">IPv6</text>
+<rect x="584" y="169" width="236" height="30" rx="8" fill="#ffffff" stroke="#e1e6ec"/>
+<text x="596" y="188" class="mono-k">2a0f:1cc5:2020::/44</text>
+<rect x="780" y="176" width="30" height="16" rx="4" fill="#f6f8fa" stroke="#e1e6ec"/>
+<text x="795" y="187" class="badge" text-anchor="middle">IPv6</text>
+<rect x="584" y="205" width="236" height="30" rx="8" fill="none" stroke="#d0d7de" stroke-dasharray="3 3"/>
+<text x="596" y="224" class="stat">+6 個其他前綴</text>
+<text x="808" y="224" class="sub" text-anchor="end">共 10</text>
+<rect x="320" y="94" width="200" height="108" rx="14" fill="#ffffff" stroke="#0969da" stroke-opacity=".65" stroke-width="1.25"/>
+<text x="420" y="116" class="hub-tag" text-anchor="middle">AUTONOMOUS SYSTEM</text>
+<text x="420" y="140" class="hub" text-anchor="middle">AS213876</text>
+<text x="420" y="158" class="stat" text-anchor="middle">LangYa-AS</text>
+<line x1="344" y1="170" x2="496" y2="170" stroke="#e1e6ec"/>
+<text x="420" y="188" class="stat" text-anchor="middle">IPv6 <tspan class="k">10</tspan>  ·  上游 <tspan class="k">5</tspan></text>
+<circle cx="256" cy="76.0" r="2.3" fill="#f6f8fa" stroke="#218bff" stroke-width="1.2"/>
+<circle cx="320" cy="120.0" r="2.3" fill="#f6f8fa" stroke="#218bff" stroke-width="1.2"/>
+<circle cx="256" cy="112.0" r="2.3" fill="#f6f8fa" stroke="#218bff" stroke-width="1.2"/>
+<circle cx="320" cy="134.0" r="2.3" fill="#f6f8fa" stroke="#218bff" stroke-width="1.2"/>
+<circle cx="256" cy="148.0" r="2.3" fill="#f6f8fa" stroke="#218bff" stroke-width="1.2"/>
+<circle cx="320" cy="148.0" r="2.3" fill="#f6f8fa" stroke="#218bff" stroke-width="1.2"/>
+<circle cx="256" cy="184.0" r="2.3" fill="#f6f8fa" stroke="#218bff" stroke-width="1.2"/>
+<circle cx="320" cy="162.0" r="2.3" fill="#f6f8fa" stroke="#218bff" stroke-width="1.2"/>
+<circle cx="256" cy="220.0" r="2.3" fill="#f6f8fa" stroke="#218bff" stroke-width="1.2"/>
+<circle cx="320" cy="176.0" r="2.3" fill="#f6f8fa" stroke="#218bff" stroke-width="1.2"/>
+<circle cx="520" cy="120.0" r="2.3" fill="#f6f8fa" stroke="#218bff" stroke-width="1.2"/>
+<circle cx="584" cy="76.0" r="2.3" fill="#f6f8fa" stroke="#218bff" stroke-width="1.2"/>
+<circle cx="520" cy="134.0" r="2.3" fill="#f6f8fa" stroke="#218bff" stroke-width="1.2"/>
+<circle cx="584" cy="112.0" r="2.3" fill="#f6f8fa" stroke="#218bff" stroke-width="1.2"/>
+<circle cx="520" cy="148.0" r="2.3" fill="#f6f8fa" stroke="#218bff" stroke-width="1.2"/>
+<circle cx="584" cy="148.0" r="2.3" fill="#f6f8fa" stroke="#218bff" stroke-width="1.2"/>
+<circle cx="520" cy="162.0" r="2.3" fill="#f6f8fa" stroke="#218bff" stroke-width="1.2"/>
+<circle cx="584" cy="184.0" r="2.3" fill="#f6f8fa" stroke="#218bff" stroke-width="1.2"/>
+<circle cx="520" cy="176.0" r="2.3" fill="#f6f8fa" stroke="#218bff" stroke-width="1.2"/>
+<circle cx="584" cy="220.0" r="2.3" fill="#f6f8fa" stroke="#218bff" stroke-width="1.2"/>
+</svg>
