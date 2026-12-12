@@ -386,8 +386,8 @@
 <rect x="746.0" y="100.1" width="9.5" height="9.5" rx="2" fill="#1158c7"><title>2026-12-09 · 12 contributions</title></rect>
 <rect x="746.0" y="112.2" width="9.5" height="9.5" rx="2" fill="#79c0ff"><title>2026-12-10 · 52 contributions</title></rect>
 <rect x="746.0" y="124.2" width="9.5" height="9.5" rx="2" fill="#79c0ff"><title>2026-12-11 · 78 contributions</title></rect>
-<rect x="746.0" y="136.2" width="9.5" height="9.5" rx="2" fill="#79c0ff"><title>2026-12-12 · 43 contributions</title></rect>
-<text x="42" y="194.39622641509436" class="m">AI</text><text x="42" y="209.39622641509436" class="l">35.1B tokens</text><rect x="42" y="218.39622641509436" width="9" height="9" rx="2" fill="#1c2128"/><rect x="54" y="218.39622641509436" width="9" height="9" rx="2" fill="#271052"/><rect x="66" y="218.39622641509436" width="9" height="9" rx="2" fill="#553098"/><rect x="78" y="218.39622641509436" width="9" height="9" rx="2" fill="#8957e5"/><rect x="90" y="218.39622641509436" width="9" height="9" rx="2" fill="#d2a8ff"/>
+<rect x="746.0" y="136.2" width="9.5" height="9.5" rx="2" fill="#79c0ff"><title>2026-12-12 · 45 contributions</title></rect>
+<text x="42" y="194.39622641509436" class="m">AI</text><text x="42" y="209.39622641509436" class="l">35.3B tokens</text><rect x="42" y="218.39622641509436" width="9" height="9" rx="2" fill="#1c2128"/><rect x="54" y="218.39622641509436" width="9" height="9" rx="2" fill="#271052"/><rect x="66" y="218.39622641509436" width="9" height="9" rx="2" fill="#553098"/><rect x="78" y="218.39622641509436" width="9" height="9" rx="2" fill="#8957e5"/><rect x="90" y="218.39622641509436" width="9" height="9" rx="2" fill="#d2a8ff"/>
 <rect x="120.0" y="162.3" width="9.5" height="9.5" rx="2" fill="#1c2128"><title>2025-12-07 · 0 tokens</title></rect>
 <rect x="120.0" y="174.3" width="9.5" height="9.5" rx="2" fill="#1c2128"><title>2025-12-08 · 0 tokens</title></rect>
 <rect x="120.0" y="186.3" width="9.5" height="9.5" rx="2" fill="#1c2128"><title>2025-12-09 · 0 tokens</title></rect>
@@ -758,5 +758,5 @@
 <rect x="746.0" y="198.4" width="9.5" height="9.5" rx="2" fill="#553098"><title>2026-12-09 · 41.8M tokens</title></rect>
 <rect x="746.0" y="210.4" width="9.5" height="9.5" rx="2" fill="#d2a8ff"><title>2026-12-10 · 378.9M tokens</title></rect>
 <rect x="746.0" y="222.5" width="9.5" height="9.5" rx="2" fill="#d2a8ff"><title>2026-12-11 · 777.9M tokens</title></rect>
-<rect x="746.0" y="234.5" width="9.5" height="9.5" rx="2" fill="#8957e5"><title>2026-12-12 · 262.6M tokens</title></rect>
+<rect x="746.0" y="234.5" width="9.5" height="9.5" rx="2" fill="#8957e5"><title>2026-12-12 · 309.5M tokens</title></rect>
 </svg>
