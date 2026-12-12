@@ -18,7 +18,7 @@ const LANG_LIMIT = 6;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI Variable Text','Segoe UI','Noto Sans',Helvetica,Arial,sans-serif";
 const C = {
-  bg: "#0d1117", panel: "#161b22", border: "#30363d", line: "#21262d",
+  bg: "#0d1117", line: "#21262d",
   fg: "#e6edf3", muted: "#8b949e", dim: "#6e7681",
   empty: "#1c2128",
   gh: ["#0c2d6b", "#1158c7", "#388bfd", "#79c0ff"],
@@ -138,7 +138,7 @@ function topLanguages(repos) {
 }
 
 function sharePanel(x, y, w, items, badge) {
-  const out = [`<rect x="${x}" y="${y}" width="${w}" height="${SHARE_H}" rx="10" fill="${C.panel}" stroke="${C.line}"/>`];
+  const out = [`<rect x="${x}" y="${y}" width="${w}" height="${SHARE_H}" rx="10" fill="${C.bg}" stroke="${C.line}"/>`];
   const barX = x + INSET;
   const barW = w - INSET * 2;
   const barY = y + 20;
@@ -155,29 +155,23 @@ function sharePanel(x, y, w, items, badge) {
   });
   const cols = 3;
   const colW = barW / cols;
-  const maxItems = badge ? cols * 2 - 1 : cols * 2;
-  items.slice(0, maxItems).forEach((it, i) => {
+  const legend = items.slice(0, cols * 2 - (badge ? 1 : 0));
+  if (badge) legend.push(badge);
+  legend.forEach((it, i) => {
     const lx = barX + (i % cols) * colW;
     const ly = barY + 30 + Math.floor(i / cols) * 20;
-    const mark = it.path
-      ? `<svg x="${lx - 1}" y="${ly - 10}" width="12" height="12" viewBox="0 0 24 24"><path d="${it.path}" fill="${it.color}"/></svg>`
-      : `<circle cx="${lx + 4}" cy="${ly - 4}" r="4" fill="${it.color}"/>`;
-    out.push(`${mark}<text x="${lx + 16}" y="${ly}" class="s"><tspan class="k">${esc(it.name)}</tspan>  ${it.pct.toFixed(1)}%</text>`);
+    const iconBox = `x="${lx - 1}" y="${ly - 10}" width="12" height="12"`;
+    let mark;
+    if (it.image) {
+      mark = `<image href="${it.image}" ${iconBox}/>`;
+    } else if (it.path) {
+      mark = `<svg ${iconBox} viewBox="0 0 24 24"><path d="${it.path}" fill="${it.color}"/></svg>`;
+    } else {
+      mark = `<circle cx="${lx + 4}" cy="${ly - 4}" r="4" fill="${it.color}"/>`;
+    }
+    const share = it.pct == null ? "" : `  ${it.pct.toFixed(1)}%`;
+    out.push(`${mark}<text x="${lx + 16}" y="${ly}" class="s"><tspan class="k">${esc(it.name)}</tspan>${share}</text>`);
   });
-  if (badge) {
-    // Sit the harness badge in the bottom-right slot directly beside "Other".
-    const slot = Math.min(items.length, cols * 2 - 1);
-    const lx = barX + (slot % cols) * colW;
-    const ly = barY + 30 + Math.floor(slot / cols) * 20;
-    const pillH = 20;
-    const pillW = 78;
-    const cy = ly - 4;
-    out.push(
-      `<rect x="${(lx - 2).toFixed(1)}" y="${(cy - pillH / 2).toFixed(1)}" width="${pillW}" height="${pillH}" rx="${pillH / 2}" fill="${C.bg}" stroke="${C.border}"/>` +
-      `<image href="${badge.image}" x="${(lx + 6).toFixed(1)}" y="${(cy - 5.5).toFixed(1)}" width="11" height="11"/>` +
-      `<text x="${(lx + 22).toFixed(1)}" y="${ly}" class="chip">${esc(badge.text)}</text>`
-    );
-  }
   return out.join("\n");
 }
 
@@ -189,7 +183,7 @@ function leveler(values) {
 }
 
 function panel(x, y, w, h, title, color) {
-  return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="${C.panel}" stroke="${C.line}"/>
+  return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="${C.bg}" stroke="${C.line}"/>
 <circle cx="${x + INSET + 4}" cy="${y + 22}" r="4" fill="${color}"/>
 <text x="${x + INSET + 14}" y="${y + 26}" class="t">${esc(title)}</text>`;
 }
@@ -226,7 +220,7 @@ function monthLabels(x, y, step, weeks) {
 }
 
 // Shared by every tile so text renders identically across files.
-const STYLE = `<style>text{font-family:${FONT};fill:${C.muted};font-variant-numeric:tabular-nums;text-rendering:geometricPrecision}.chip{font-size:11px;font-weight:500;fill:${C.fg}}.t{font-size:13px;font-weight:600;fill:${C.fg}}.m{font-size:12px;font-weight:600;fill:${C.fg}}.l{font-size:11px}.s{font-size:11px;fill:${C.muted}}.k{fill:${C.fg};font-weight:500}</style>`;
+const STYLE = `<style>text{font-family:${FONT};fill:${C.muted};font-variant-numeric:tabular-nums;text-rendering:geometricPrecision}.t{font-size:13px;font-weight:600;fill:${C.fg}}.m{font-size:12px;font-weight:600;fill:${C.fg}}.l{font-size:11px}.s{font-size:11px;fill:${C.muted}}.k{fill:${C.fg};font-weight:500}</style>`;
 
 const svgDoc = (w, h, body, label) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(label)}">
 ${STYLE}
@@ -260,7 +254,7 @@ function tiles({ profile, repos, tokens, icons, omp, techIcons }) {
     { id: "languages", href: `https://github.com/${USER}?tab=repositories`, w: WIDTH / 2, h: shareH,
       svg: svgDoc(WIDTH / 2, shareH, sharePanel(PAD, half, halfW, topLanguages(repos).map(withPath)), "languages") },
     { id: "models", href: `https://tokens.ci/u/${USER}`, w: WIDTH / 2, h: shareH,
-      svg: svgDoc(WIDTH / 2, shareH, sharePanel(GUTTER / 2, half, halfW, modelShares(tokens.modelUsage).map(withPath), { text: "oh-my-pi", image: omp }), "models") },
+      svg: svgDoc(WIDTH / 2, shareH, sharePanel(GUTTER / 2, half, halfW, modelShares(tokens.modelUsage).map(withPath), { name: "oh-my-pi", image: omp }), "models") },
   ]);
 
   const gridX = PAD + INSET + LABEL_W;
