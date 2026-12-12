@@ -18,7 +18,6 @@ const LANG_LIMIT = 6;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI Variable Text','Segoe UI','Noto Sans',Helvetica,Arial,sans-serif";
 const C = {
-  bg: "#0d1117", line: "#21262d",
   fg: "#e6edf3", muted: "#8b949e", dim: "#6e7681",
   empty: "#1c2128",
   gh: ["#0c2d6b", "#1158c7", "#388bfd", "#79c0ff"],
@@ -138,7 +137,7 @@ function topLanguages(repos) {
 }
 
 function sharePanel(x, y, w, items, badge) {
-  const out = [`<rect x="${x}" y="${y}" width="${w}" height="${SHARE_H}" rx="10" fill="${C.bg}" stroke="${C.line}"/>`];
+  const out = [];
   const barX = x + INSET;
   const barW = w - INSET * 2;
   const barY = y + 20;
@@ -182,9 +181,8 @@ function leveler(values) {
   return (v) => (v <= 0 ? -1 : v <= q[0] ? 0 : v <= q[1] ? 1 : v <= q[2] ? 2 : 3);
 }
 
-function panel(x, y, w, h, title, color) {
-  return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="${C.bg}" stroke="${C.line}"/>
-<circle cx="${x + INSET + 4}" cy="${y + 22}" r="4" fill="${color}"/>
+function panelHeading(x, y, title, color) {
+  return `<circle cx="${x + INSET + 4}" cy="${y + 22}" r="4" fill="${color}"/>
 <text x="${x + INSET + 14}" y="${y + 26}" class="t">${esc(title)}</text>`;
 }
 
@@ -263,7 +261,7 @@ function tiles({ profile, repos, tokens, icons, omp, techIcons }) {
   const actH = 54 + mapH * 2 + 14 + 18;
   const y = half;
   const activity = [
-    panel(PAD, y, inner, actH, "Activity · Past Year", C.muted),
+    panelHeading(PAD, y, "Activity · Past Year", C.muted),
     `<text x="${WIDTH - PAD - INSET}" y="${y + 26}" class="s" text-anchor="end">Updated daily · ${new Date().toISOString().slice(0, 10)} UTC</text>`,
     monthLabels(gridX, y + 50, step, weeks),
     heatmap(gridX, y + 58, step, "GitHub", `${compact(cc.contributionCalendar.totalContributions)} contribs`, weeks, (d) => d.count, C.gh, (v) => `${v} contributions`),
